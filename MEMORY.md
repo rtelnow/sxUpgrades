@@ -2,17 +2,16 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.1 — Main Window (not started; plan awaiting approval)  
-**Current goal:** Build the movable, position-persistent three-column window shell from the approved visual reference.
+**Current phase:** D2.1 — Main Window (complete)
+**Current goal:** Prepare a focused D2.2 Gear + Import UI plan without starting implementation before owner approval.
 
-**State:** D1.6 passed its complete real-client gate with the owner's phase-2 paladin export. The real list imported, survived `/reload`, and indexed correctly. Items 30125 and 29066 showed correct named links, list membership, compatible socket placement, compact gem effects, item- and spell-based enchant effects, and no duplicate lines or visible Lua error. D2.1 has not started.
+**State:** D2.1 passed its complete real-client gate. The owner confirmed that the dark/gold three-column shell works, opens through `/sx`, closes through Escape, moves by dragging, and persists its position. The profile/list display and Import entry point are present. Gear rows and source content remain outside D2.1.
 
 ### Next Steps
 
-1. Propose the focused D2.1 main-window shell plan and wait for owner approval.
-2. Re-open the approved visual reference and relevant UI architecture notes.
-3. Implement only the movable/persistent three-column shell and its phase gate.
-4. Do not begin D2.2 gear/import content until D2.1 passes in the real client.
+1. Create a local Git checkpoint for the verified D2.1 phase if the Git executable is available.
+2. Propose the focused D2.2 Gear + Import UI plan and wait for owner approval.
+3. Do not begin D2.2 implementation until the owner approves that plan.
 
 ## Architectural Decisions
 
@@ -33,7 +32,7 @@
 
 ## Known Issues & Quirks
 
-- A bundled Git executable was found, but this workspace is not currently a valid Git worktree (`fatal: not a git repository`). The canonical repository is `https://github.com/rtelnow/sxUpgrades`, but no push/commit has been performed here.
+- The local PC workspace is the source of truth. It is a Git worktree on `main`; D1.6 is checkpointed as `34c3637`. The configured Git executable is not currently discoverable from the active PowerShell PATH, so do not claim further Git status/commit results until it is located again. Do not replace local history with the unrelated remote template history and do not push unless requested.
 - No Lua syntax checker or test runner has been confirmed in the environment. Do not report syntax/test success until a tool is detected or a harness is added.
 - D1.3 fixture parsing is verified in the real client through the Enter fallback: minimal `1/0/0/0`, full `2/2/1/0` plus one ignored wishlist entry, and invalid JSON rejection all matched expectations. Enter could add trailing whitespace after preview and trigger OnTextChanged, which immediately disabled Import as New again. The installed build compares trimmed source text before invalidating preview and still uses direct button `OnMouseDown`. Automated client control is prohibited; continue with owner-performed tests only.
 - D1.3 Minimal Test committed successfully as a new list in the real client. Chat reported `Imported list: Minimal Test`, and `/sx status` reported DB schema 1 and `Lists: 1`.
@@ -70,7 +69,7 @@
 - [x] D1.4 — Runtime Index. Real-client gate passed.
 - [x] D1.5 — Tooltip. Real-client gate passed.
 - [x] D1.6 — Day 1 gate. Real-export end-to-end gate passed.
-- [ ] D2.1 — Main Window.
+- [x] D2.1 — Main Window. Real-client gate passed.
 - [ ] D2.2 — Gear + Import UI.
 - [ ] D2.3 — Sources.
 - [ ] D2.4 — Boss UI.
@@ -79,4 +78,4 @@
 
 ## Last Handoff
 
-D1.6 is complete and accepted in the real client with a real Sixty Upgrades export. The complete Day 1 path (import, persistence, index, named chat link, tooltip, gems, item-based enchants, and `spellId` enchants) passed. D2.1 is next but has not started; propose its main-window shell plan and wait for approval.
+D2.1 is complete and accepted in the real client. The main window opens with `/sx`, closes with Escape, moves, persists its position, displays the current profile/lists, and exposes the Import entry point. Create its local checkpoint, then propose D2.2 without starting it before owner approval.

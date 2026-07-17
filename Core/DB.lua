@@ -260,3 +260,32 @@ function Sx.DB.SetTooltipEnabled(enabled)
 
     return true, nil
 end
+
+function Sx.DB.GetUIState()
+    local character = Sx.DB.GetCharacter()
+    return character and character.ui or nil
+end
+
+function Sx.DB.SetWindowPosition(point, relativePoint, x, y)
+    if type(point) ~= "string"
+        or type(relativePoint) ~= "string"
+        or type(x) ~= "number"
+        or type(y) ~= "number" then
+        return nil, "INVALID_DB_FIELD"
+    end
+
+    if not Sx.DB.IsReady() then
+        return nil, "DB_NOT_READY"
+    end
+
+    local nextCharacter = copyValue(Sx.DB.GetCharacter())
+    nextCharacter.ui.point = point
+    nextCharacter.ui.relativePoint = relativePoint
+    nextCharacter.ui.x = x
+    nextCharacter.ui.y = y
+
+    SxUpgradesCharDB = nextCharacter
+    Sx.DB.character = nextCharacter
+
+    return true, nil
+end

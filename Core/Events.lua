@@ -90,6 +90,10 @@ local function setListState(argument)
 
     local stateText = enabled and Sx.GetString("LIST_ENABLED") or Sx.GetString("LIST_DISABLED")
     Sx.Print(string.format(Sx.GetString("LIST_STATE_CHANGED"), list.id, list.name, stateText))
+
+    if Sx.UI.MainWindow then
+        Sx.UI.MainWindow.Refresh()
+    end
 end
 
 local function setTooltipState(argument)
@@ -112,6 +116,10 @@ local function setTooltipState(argument)
 
     local stateText = enabled and Sx.GetString("TOOLTIP_ENABLED") or Sx.GetString("TOOLTIP_DISABLED")
     Sx.Print(string.format(Sx.GetString("TOOLTIP_STATE_CHANGED"), stateText))
+
+    if Sx.UI.MainWindow then
+        Sx.UI.MainWindow.Refresh()
+    end
 end
 
 local function showItemLink(argument)
@@ -195,6 +203,13 @@ function Sx.Events.PLAYER_LOGIN()
         return
     end
 
+    local mainWindowReady
+    mainWindowReady, errorCode = Sx.UI.MainWindow.Initialize()
+    if not mainWindowReady then
+        Sx.startupError = errorCode
+        return
+    end
+
     Sx.isReady = true
 end
 
@@ -219,7 +234,20 @@ SlashCmdList.SXUPGRADES = function(message)
     command = command and string.lower(command) or ""
     argument = argument and string.lower(argument) or ""
 
-    if command == "" or command == "version" then
+    if command == "" then
+        if Sx.startupError or not Sx.isReady then
+            showStartupError(Sx.startupError or "MAIN_WINDOW_FAILED")
+            return
+        end
+
+        local shown, errorCode = Sx.UI.MainWindow.Toggle()
+        if not shown then
+            showStartupError(errorCode or "MAIN_WINDOW_FAILED")
+        end
+        return
+    end
+
+    if command == "version" then
         showVersion()
         return
     end

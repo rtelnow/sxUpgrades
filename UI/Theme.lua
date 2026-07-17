@@ -1,0 +1,101 @@
+local _, Sx = ...
+
+Sx.Theme = {
+    colors = {
+        background = { 0.035, 0.040, 0.042, 0.98 },
+        panel = { 0.075, 0.082, 0.084, 0.98 },
+        panelAlt = { 0.055, 0.060, 0.062, 0.98 },
+        row = { 0.100, 0.105, 0.102, 0.95 },
+        rowHover = { 0.145, 0.135, 0.105, 0.98 },
+        gold = { 0.90, 0.70, 0.24, 1.00 },
+        border = { 0.42, 0.33, 0.14, 1.00 },
+        borderMuted = { 0.22, 0.20, 0.15, 1.00 },
+        text = { 0.91, 0.88, 0.81, 1.00 },
+        muted = { 0.52, 0.52, 0.50, 1.00 },
+        success = { 0.38, 0.70, 0.18, 1.00 },
+        danger = { 0.88, 0.24, 0.24, 1.00 },
+        black = { 0.00, 0.00, 0.00, 0.72 },
+    },
+    spacing = { xs = 4, sm = 8, md = 12, lg = 16 },
+    rowHeight = 46,
+    bossRowHeight = 34,
+}
+
+local Theme = Sx.Theme
+local SOLID_TEXTURE = "Interface\\Buttons\\WHITE8X8"
+
+local function setTextureColor(texture, color)
+    texture:SetTexture(SOLID_TEXTURE)
+    texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+end
+
+local function createFallbackBackdrop(frame)
+    if frame.sxBackdrop then
+        return
+    end
+
+    local backdrop = {
+        background = frame:CreateTexture(nil, "BACKGROUND"),
+        top = frame:CreateTexture(nil, "BORDER"),
+        bottom = frame:CreateTexture(nil, "BORDER"),
+        left = frame:CreateTexture(nil, "BORDER"),
+        right = frame:CreateTexture(nil, "BORDER"),
+    }
+
+    backdrop.background:SetPoint("TOPLEFT", 1, -1)
+    backdrop.background:SetPoint("BOTTOMRIGHT", -1, 1)
+    backdrop.top:SetPoint("TOPLEFT")
+    backdrop.top:SetPoint("TOPRIGHT")
+    backdrop.top:SetHeight(1)
+    backdrop.bottom:SetPoint("BOTTOMLEFT")
+    backdrop.bottom:SetPoint("BOTTOMRIGHT")
+    backdrop.bottom:SetHeight(1)
+    backdrop.left:SetPoint("TOPLEFT")
+    backdrop.left:SetPoint("BOTTOMLEFT")
+    backdrop.left:SetWidth(1)
+    backdrop.right:SetPoint("TOPRIGHT")
+    backdrop.right:SetPoint("BOTTOMRIGHT")
+    backdrop.right:SetWidth(1)
+
+    frame.sxBackdrop = backdrop
+end
+
+function Theme.SetBackdropColors(frame, backgroundColor, borderColor)
+    backgroundColor = backgroundColor or Theme.colors.panel
+    borderColor = borderColor or Theme.colors.border
+
+    if frame.SetBackdropColor and frame.SetBackdropBorderColor and not frame.sxBackdrop then
+        frame:SetBackdropColor(unpack(backgroundColor))
+        frame:SetBackdropBorderColor(unpack(borderColor))
+        return
+    end
+
+    createFallbackBackdrop(frame)
+    setTextureColor(frame.sxBackdrop.background, backgroundColor)
+    setTextureColor(frame.sxBackdrop.top, borderColor)
+    setTextureColor(frame.sxBackdrop.bottom, borderColor)
+    setTextureColor(frame.sxBackdrop.left, borderColor)
+    setTextureColor(frame.sxBackdrop.right, borderColor)
+end
+
+function Theme.ApplyBackdrop(frame, backgroundColor, borderColor)
+    if frame.SetBackdrop then
+        frame:SetBackdrop({
+            bgFile = SOLID_TEXTURE,
+            edgeFile = SOLID_TEXTURE,
+            tile = false,
+            edgeSize = 1,
+            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+        })
+    else
+        createFallbackBackdrop(frame)
+    end
+
+    Theme.SetBackdropColors(frame, backgroundColor, borderColor)
+end
+
+function Theme.CreateSolidTexture(parent, layer, color)
+    local texture = parent:CreateTexture(nil, layer or "ARTWORK")
+    setTextureColor(texture, color)
+    return texture
+end

@@ -140,6 +140,10 @@ local function commitImport(frame, replaceActive)
     resetPreview(frame, true)
     setStatus(frame, successMessage, false)
     Sx.Print(successMessage)
+
+    if Sx.UI.MainWindow then
+        Sx.UI.MainWindow.Refresh()
+    end
 end
 
 local function createButton(parent, width, text)

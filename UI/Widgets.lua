@@ -1,0 +1,128 @@
+local _, Sx = ...
+
+Sx.UI = Sx.UI or {}
+Sx.UI.Widgets = Sx.UI.Widgets or {}
+
+local Widgets = Sx.UI.Widgets
+local Theme = Sx.Theme
+
+local function getBackdropTemplate()
+    return BackdropTemplateMixin and "BackdropTemplate" or nil
+end
+
+function Widgets.CreatePanel(parent, backgroundColor, borderColor)
+    local panel = CreateFrame("Frame", nil, parent, getBackdropTemplate())
+    Theme.ApplyBackdrop(panel, backgroundColor, borderColor)
+    return panel
+end
+
+function Widgets.CreateSectionTitle(parent, text)
+    local title = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetText(text or "")
+    title:SetTextColor(unpack(Theme.colors.gold))
+    title:SetJustifyH("CENTER")
+    if title.SetWordWrap then
+        title:SetWordWrap(false)
+    end
+    return title
+end
+
+local function setButtonVisual(button, hovered)
+    local backgroundColor = hovered and Theme.colors.rowHover or Theme.colors.row
+    local borderColor = hovered and Theme.colors.gold or Theme.colors.borderMuted
+    Theme.SetBackdropColors(button, backgroundColor, borderColor)
+end
+
+function Widgets.CreateButton(parent, width, height, text)
+    local button = CreateFrame("Button", nil, parent, getBackdropTemplate())
+    button:SetSize(width, height)
+    button.sxEnabled = true
+    Theme.ApplyBackdrop(button, Theme.colors.row, Theme.colors.borderMuted)
+
+    local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", 12, 0)
+    label:SetPoint("RIGHT", -12, 0)
+    label:SetJustifyH("CENTER")
+    if label.SetWordWrap then
+        label:SetWordWrap(false)
+    end
+    if label.SetMaxLines then
+        label:SetMaxLines(1)
+    end
+    label:SetText(text or "")
+    label:SetTextColor(unpack(Theme.colors.text))
+    button.label = label
+
+    function button:SetLabel(value)
+        self.label:SetText(value or "")
+    end
+
+    function button:SetAction(action)
+        self.sxAction = action
+    end
+
+    function button:SetEnabledState(enabled)
+        self.sxEnabled = enabled ~= false
+        self:SetAlpha(self.sxEnabled and 1 or 0.48)
+    end
+
+    function button:SetTooltip(value)
+        self.sxTooltip = value
+    end
+
+    button:SetScript("OnEnter", function(self)
+        if self.sxEnabled then
+            setButtonVisual(self, true)
+        end
+
+        if self.sxTooltip and GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self.sxTooltip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    button:SetScript("OnLeave", function(self)
+        setButtonVisual(self, false)
+        if GameTooltip then
+            GameTooltip:Hide()
+        end
+    end)
+    button:SetScript("OnMouseDown", function(self, mouseButton)
+        if mouseButton == "LeftButton" and self.sxEnabled and self.sxAction then
+            self.sxAction(self)
+        end
+    end)
+
+    return button
+end
+
+function Widgets.CreateLabelBox(parent, width, labelText)
+    local box = Widgets.CreatePanel(parent, Theme.colors.row, Theme.colors.borderMuted)
+    box:SetWidth(width)
+
+    local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", 12, 0)
+    label:SetPoint("RIGHT", -24, 0)
+    label:SetJustifyH("LEFT")
+    if label.SetWordWrap then
+        label:SetWordWrap(false)
+    end
+    if label.SetMaxLines then
+        label:SetMaxLines(1)
+    end
+    label:SetText(labelText or "")
+    label:SetTextColor(unpack(Theme.colors.text))
+    box.label = label
+
+    local arrow = box:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    arrow:SetPoint("RIGHT", -8, 0)
+    arrow:SetText("v")
+    arrow:SetTextColor(unpack(Theme.colors.muted))
+    box.arrow = arrow
+
+    function box:SetLabel(value)
+        self.label:SetText(value or "")
+    end
+
+    return box
+end
