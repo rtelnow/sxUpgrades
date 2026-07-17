@@ -1,0 +1,428 @@
+local _, Sx = ...
+
+Sx.Game = Sx.Game or {}
+
+local GEM_SOCKET_TYPES_BY_SUBCLASS = {
+    [0] = { "RED" },
+    [1] = { "BLUE" },
+    [2] = { "YELLOW" },
+    [3] = { "RED", "BLUE" },
+    [4] = { "YELLOW", "BLUE" },
+    [5] = { "RED", "YELLOW" },
+    [6] = { "META" },
+    [8] = { "RED", "YELLOW", "BLUE" },
+}
+
+local GEM_SOCKET_TYPES_BY_NAME = {
+    META = { "META" },
+    RED = { "RED" },
+    BLUE = { "BLUE" },
+    YELLOW = { "YELLOW" },
+    PURPLE = { "RED", "BLUE" },
+    GREEN = { "YELLOW", "BLUE" },
+    ORANGE = { "RED", "YELLOW" },
+    PRISMATIC = { "RED", "YELLOW", "BLUE" },
+}
+
+local enhancementEffectCache = {}
+local enhancementScanner
+
+local EFFECT_LINE_KEYWORDS = {
+    "agility",
+    "armor",
+    "attack power",
+    "block",
+    "critical",
+    "damage",
+    "defense",
+    "dodge",
+    "haste",
+    "healing",
+    "health",
+    "hit rating",
+    "intellect",
+    "mana",
+    "parry",
+    "resilience",
+    "resist",
+    "spell",
+    "spirit",
+    "stamina",
+    "strength",
+    "stun",
+}
+
+local IGNORED_EFFECT_LINE_PREFIXES = {
+    "binds ",
+    "classes:",
+    "item level ",
+    "matches a ",
+    "only fits ",
+    "requires ",
+    "sell price",
+    "unique",
+}
+
+local function copyArray(values)
+    local result = {}
+
+    for index, value in ipairs(values) do
+        result[index] = value
+    end
+
+    return result
+end
+
+local function stripTooltipFormatting(text)
+    if type(text) ~= "string" then
+        return nil
+    end
+
+    text = string.gsub(text, "|c%x%x%x%x%x%x%x%x", "")
+    text = string.gsub(text, "|r", "")
+    text = string.gsub(text, "|T.-|t", "")
+    text = string.gsub(text, "\n", " ")
+    text = string.gsub(text, "%s+", " ")
+    text = string.gsub(text, "^%s+", "")
+    text = string.gsub(text, "%s+$", "")
+
+    if text == "" then
+        return nil
+    end
+
+    return text
+end
+
+local function getEnhancementScanner()
+    if enhancementScanner then
+        return enhancementScanner
+    end
+
+    local existingScanner = _G.SxUpgradesEffectScanner
+    if existingScanner then
+        enhancementScanner = existingScanner
+        return enhancementScanner
+    end
+
+    if not CreateFrame or not UIParent then
+        return nil
+    end
+
+    local ok, scanner = pcall(
+        CreateFrame,
+        "GameTooltip",
+        "SxUpgradesEffectScanner",
+        UIParent,
+        "GameTooltipTemplate"
+    )
+    if not ok or not scanner then
+        return nil
+    end
+
+    scanner:SetOwner(UIParent, "ANCHOR_NONE")
+    enhancementScanner = scanner
+    return enhancementScanner
+end
+
+local function getEffectLineScore(text)
+    local lowerText = string.lower(text)
+
+    for _, prefix in ipairs(IGNORED_EFFECT_LINE_PREFIXES) do
+        if string.find(lowerText, prefix, 1, true) == 1 then
+            return nil
+        end
+    end
+
+    local score = 0
+    if string.find(lowerText, "use:", 1, true) == 1
+        or string.find(lowerText, "equip:", 1, true) == 1 then
+        score = score + 100
+    end
+    if string.find(text, "+", 1, true) then
+        score = score + 40
+    end
+    if string.find(text, "%%") then
+        score = score + 20
+    end
+
+    for _, keyword in ipairs(EFFECT_LINE_KEYWORDS) do
+        if string.find(lowerText, keyword, 1, true) then
+            score = score + 10
+        end
+    end
+
+    if score < 10 then
+        return nil
+    end
+
+    return score
+end
+
+local function getRealmName()
+    if not GetRealmName then
+        return nil
+    end
+
+    local realmName = GetRealmName()
+    if type(realmName) ~= "string" or realmName == "" then
+        return nil
+    end
+
+    return realmName
+end
+
+function Sx.Game.GetCharacterKey()
+    if not UnitGUID then
+        return nil, "CHARACTER_GUID_UNAVAILABLE"
+    end
+
+    local guid = UnitGUID("player")
+    if type(guid) ~= "string" or guid == "" then
+        return nil, "CHARACTER_GUID_UNAVAILABLE"
+    end
+
+    return guid, nil
+end
+
+function Sx.Game.GetCharacterSnapshot()
+    local guid, errorCode = Sx.Game.GetCharacterKey()
+    if not guid then
+        return nil, errorCode
+    end
+
+    local characterName
+    local realmName
+
+    if UnitFullName then
+        characterName, realmName = UnitFullName("player")
+    end
+
+    if (type(characterName) ~= "string" or characterName == "") and UnitName then
+        characterName = UnitName("player")
+    end
+
+    if type(realmName) ~= "string" or realmName == "" then
+        realmName = getRealmName()
+    end
+
+    if type(characterName) ~= "string" or characterName == "" then
+        return nil, "CHARACTER_NAME_UNAVAILABLE"
+    end
+
+    local classTag
+    if UnitClass then
+        classTag = select(2, UnitClass("player"))
+    end
+
+    local faction
+    if UnitFactionGroup then
+        faction = UnitFactionGroup("player")
+    end
+
+    local displayName = characterName
+    if realmName then
+        displayName = characterName .. "-" .. realmName
+    end
+
+    return {
+        id = guid,
+        displayName = displayName,
+        class = classTag,
+        faction = faction,
+        game = "TBC",
+    }, nil
+end
+
+function Sx.Game.GetTimestamp()
+    if GetServerTime then
+        return GetServerTime()
+    end
+
+    if time then
+        return time()
+    end
+
+    return 0
+end
+
+function Sx.Game.GetTooltipItem(tooltip)
+    if not tooltip or type(tooltip.GetItem) ~= "function" then
+        return nil, nil
+    end
+
+    local ok, itemName, itemLink = pcall(tooltip.GetItem, tooltip)
+    if not ok then
+        return nil, nil
+    end
+
+    return itemName, itemLink
+end
+
+function Sx.Game.GetItemID(value)
+    if type(value) == "number" then
+        if value > 0 and value == math.floor(value) then
+            return value
+        end
+        return nil
+    end
+
+    if type(value) ~= "string" then
+        return nil
+    end
+
+    local itemID = tonumber(value)
+    if not itemID then
+        itemID = tonumber(string.match(value, "item:(%d+)"))
+    end
+
+    if not itemID or itemID <= 0 or itemID ~= math.floor(itemID) then
+        return nil
+    end
+
+    return itemID
+end
+
+function Sx.Game.GetItemName(itemID)
+    if not GetItemInfo then
+        return nil
+    end
+
+    local itemName = GetItemInfo(itemID)
+    if type(itemName) ~= "string" or itemName == "" then
+        return nil
+    end
+
+    return itemName
+end
+
+function Sx.Game.GetGemSocketTypes(itemID)
+    itemID = Sx.Game.GetItemID(itemID)
+    if not itemID or not GetItemInfo then
+        return nil
+    end
+
+    local _, _, _, _, _, _, itemSubType, _, _, _, _, _, subclassID = GetItemInfo(itemID)
+    local socketTypes = GEM_SOCKET_TYPES_BY_SUBCLASS[subclassID]
+    if socketTypes then
+        return copyArray(socketTypes)
+    end
+
+    -- The numeric subclass is authoritative. The English-name fallback keeps
+    -- older clients useful if they expose only the legacy GetItemInfo fields.
+    if type(itemSubType) == "string" then
+        local normalizedSubType = string.upper(itemSubType)
+        for subtypeName, fallbackTypes in pairs(GEM_SOCKET_TYPES_BY_NAME) do
+            if string.find(normalizedSubType, subtypeName, 1, true) then
+                return copyArray(fallbackTypes)
+            end
+        end
+    end
+
+    return nil
+end
+
+function Sx.Game.GetEnhancementEffectText(itemID, spellID)
+    itemID = Sx.Game.GetItemID(itemID)
+    spellID = Sx.Game.GetItemID(spellID)
+    if not itemID and not spellID then
+        return nil
+    end
+
+    local cacheKey = itemID and ("item:" .. itemID) or ("spell:" .. spellID)
+    if enhancementEffectCache[cacheKey] then
+        return enhancementEffectCache[cacheKey]
+    end
+
+    local scanner = getEnhancementScanner()
+    if not scanner
+        or type(scanner.SetHyperlink) ~= "function"
+        or type(scanner.NumLines) ~= "function" then
+        return nil
+    end
+
+    if type(scanner.Hide) == "function" then
+        scanner:Hide()
+    end
+    if type(scanner.ClearLines) == "function" then
+        scanner:ClearLines()
+    end
+    if type(scanner.SetOwner) == "function" then
+        scanner:SetOwner(UIParent, "ANCHOR_NONE")
+    end
+
+    local setOk
+    if itemID then
+        local itemLink = Sx.Game.GetItemLink(itemID) or ("item:" .. itemID)
+        setOk = pcall(scanner.SetHyperlink, scanner, itemLink)
+    elseif type(scanner.SetSpellByID) == "function" then
+        setOk = pcall(scanner.SetSpellByID, scanner, spellID)
+    else
+        setOk = pcall(scanner.SetHyperlink, scanner, "spell:" .. spellID)
+    end
+    if not setOk then
+        return nil
+    end
+
+    local countOk, lineCount = pcall(scanner.NumLines, scanner)
+    if not countOk or type(lineCount) ~= "number" then
+        return nil
+    end
+
+    local bestText
+    local bestScore = 0
+    for lineIndex = 2, lineCount do
+        local line = _G["SxUpgradesEffectScannerTextLeft" .. lineIndex]
+        if line and type(line.GetText) == "function" then
+            local textOk, text = pcall(line.GetText, line)
+            text = textOk and stripTooltipFormatting(text)
+            if text then
+                local score = getEffectLineScore(text)
+                if score and score > bestScore then
+                    bestText = text
+                    bestScore = score
+                end
+            end
+        end
+    end
+
+    if type(scanner.Hide) == "function" then
+        scanner:Hide()
+    end
+
+    if bestText then
+        enhancementEffectCache[cacheKey] = bestText
+    end
+
+    return bestText
+end
+
+function Sx.Game.GetItemLink(itemID)
+    itemID = Sx.Game.GetItemID(itemID)
+    if not itemID then
+        return nil
+    end
+
+    if GetItemInfo then
+        local _, itemLink = GetItemInfo(itemID)
+        if type(itemLink) == "string" and itemLink ~= "" then
+            return itemLink
+        end
+    end
+
+    return nil
+end
+
+function Sx.Game.RequestItemData(itemID)
+    itemID = Sx.Game.GetItemID(itemID)
+    if not itemID then
+        return nil
+    end
+
+    if C_Item and type(C_Item.RequestLoadItemDataByID) == "function" then
+        pcall(C_Item.RequestLoadItemDataByID, itemID)
+    elseif GetItemInfo then
+        GetItemInfo(itemID)
+    end
+
+    return true
+end

@@ -1,0 +1,258 @@
+local addonName, Sx = ...
+
+local eventFrame = CreateFrame("Frame")
+local pendingItemLinks = {}
+
+local function printItemLink(itemLink)
+    Sx.Print(string.format(Sx.GetString("ITEM_LINK_MESSAGE"), itemLink))
+end
+
+local function showVersion()
+    local message = string.format(Sx.GetString("VERSION_MESSAGE"), Sx.version)
+    Sx.Print(message)
+end
+
+local function showStartupError(errorCode)
+    local reason = Sx.GetString(errorCode or "DB_NOT_READY")
+    Sx.Print(string.format(Sx.GetString("STARTUP_ERROR"), reason))
+end
+
+local function showStatus()
+    if Sx.startupError then
+        showStartupError(Sx.startupError)
+        return
+    end
+
+    local profile, errorCode = Sx.Profiles.GetActive()
+    if not profile then
+        showStartupError(errorCode)
+        return
+    end
+
+    local listCount = Sx.Profiles.GetListCount(profile)
+    local message = string.format(
+        Sx.GetString("STATUS_MESSAGE"),
+        profile.displayName,
+        Sx.DB.GetSchemaVersion(),
+        listCount
+    )
+    Sx.Print(message)
+end
+
+local function showIndex(argument)
+    if Sx.startupError or not Sx.isReady then
+        showStartupError(Sx.startupError or "INDEX_NOT_READY")
+        return
+    end
+
+    local itemID = tonumber(argument)
+    if not itemID or itemID <= 0 or itemID ~= math.floor(itemID) then
+        Sx.Print(Sx.GetString("INDEX_USAGE"))
+        return
+    end
+
+    local memberships = Sx.Index.GetMemberships(itemID)
+    local count = memberships and #memberships or 0
+    Sx.Print(string.format(Sx.GetString("INDEX_RESULT"), itemID, count))
+
+    if not memberships then
+        return
+    end
+
+    for _, membership in ipairs(memberships) do
+        Sx.Print(string.format(
+            Sx.GetString("INDEX_MEMBERSHIP"),
+            membership.listId or "?",
+            membership.listName or "?",
+            membership.entryId or "?"
+        ))
+    end
+end
+
+local function setListState(argument)
+    if Sx.startupError or not Sx.isReady then
+        showStartupError(Sx.startupError or "INDEX_NOT_READY")
+        return
+    end
+
+    local listId, state = argument:match("^(%S+)%s+(%S+)$")
+    if not listId or (state ~= "on" and state ~= "off") then
+        Sx.Print(Sx.GetString("LIST_STATE_USAGE"))
+        return
+    end
+
+    local enabled = state == "on"
+    local list, errorCode = Sx.Profiles.SetListEnabled(listId, enabled)
+    if not list then
+        Sx.Print(string.format(Sx.GetString("LIST_STATE_ERROR"), Sx.GetString(errorCode)))
+        return
+    end
+
+    local stateText = enabled and Sx.GetString("LIST_ENABLED") or Sx.GetString("LIST_DISABLED")
+    Sx.Print(string.format(Sx.GetString("LIST_STATE_CHANGED"), list.id, list.name, stateText))
+end
+
+local function setTooltipState(argument)
+    if Sx.startupError or not Sx.isReady then
+        showStartupError(Sx.startupError or "TOOLTIP_HOOK_FAILED")
+        return
+    end
+
+    if argument ~= "on" and argument ~= "off" then
+        Sx.Print(Sx.GetString("TOOLTIP_STATE_USAGE"))
+        return
+    end
+
+    local enabled = argument == "on"
+    local changed, errorCode = Sx.DB.SetTooltipEnabled(enabled)
+    if not changed then
+        Sx.Print(string.format(Sx.GetString("TOOLTIP_STATE_ERROR"), Sx.GetString(errorCode)))
+        return
+    end
+
+    local stateText = enabled and Sx.GetString("TOOLTIP_ENABLED") or Sx.GetString("TOOLTIP_DISABLED")
+    Sx.Print(string.format(Sx.GetString("TOOLTIP_STATE_CHANGED"), stateText))
+end
+
+local function showItemLink(argument)
+    if Sx.startupError or not Sx.isReady then
+        showStartupError(Sx.startupError or "TOOLTIP_HOOK_FAILED")
+        return
+    end
+
+    local itemID = Sx.Game.GetItemID(argument)
+    if not itemID then
+        Sx.Print(Sx.GetString("ITEM_LINK_USAGE"))
+        return
+    end
+
+    local itemLink = Sx.Game.GetItemLink(itemID)
+    if itemLink then
+        printItemLink(itemLink)
+        return
+    end
+
+    pendingItemLinks[itemID] = true
+    Sx.Game.RequestItemData(itemID)
+
+    -- Some clients fill the cache synchronously even though the first lookup
+    -- returned nil. Recheck before waiting for GET_ITEM_INFO_RECEIVED.
+    itemLink = Sx.Game.GetItemLink(itemID)
+    if pendingItemLinks[itemID] and itemLink then
+        pendingItemLinks[itemID] = nil
+        printItemLink(itemLink)
+        return
+    end
+
+    Sx.Print(string.format(Sx.GetString("ITEM_LINK_LOADING"), itemID))
+end
+
+function Sx.Events.GET_ITEM_INFO_RECEIVED(itemID, success)
+    itemID = Sx.Game.GetItemID(itemID)
+    if not itemID or not pendingItemLinks[itemID] then
+        return
+    end
+
+    pendingItemLinks[itemID] = nil
+    local itemLink = success ~= false and Sx.Game.GetItemLink(itemID)
+    if itemLink then
+        printItemLink(itemLink)
+        return
+    end
+
+    Sx.Print(Sx.GetString("ITEM_LINK_UNAVAILABLE"))
+end
+
+function Sx.Events.ADDON_LOADED(loadedAddonName)
+    if loadedAddonName ~= addonName then
+        return
+    end
+
+    local initialized, errorCode = Sx.DB.Initialize()
+    if not initialized then
+        Sx.startupError = errorCode
+        return
+    end
+
+    Sx.isLoaded = true
+end
+
+function Sx.Events.PLAYER_LOGIN()
+    if not Sx.isLoaded or Sx.startupError then
+        return
+    end
+
+    local profile, errorCode = Sx.Profiles.EnsureCurrent()
+    if not profile then
+        Sx.startupError = errorCode
+        return
+    end
+
+    local tooltipReady
+    tooltipReady, errorCode = Sx.Tooltip.Initialize()
+    if not tooltipReady then
+        Sx.startupError = errorCode
+        return
+    end
+
+    Sx.isReady = true
+end
+
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+    local handler = Sx.Events[event]
+    if handler then
+        handler(...)
+    end
+end)
+
+eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+
+-- WoW requires these global slash-command registration keys.
+SLASH_SXUPGRADES1 = "/sx"
+SlashCmdList.SXUPGRADES = function(message)
+    local input = message or ""
+    input = input:match("^%s*(.-)%s*$")
+
+    local command, argument = input:match("^(%S+)%s*(.-)$")
+    command = command and string.lower(command) or ""
+    argument = argument and string.lower(argument) or ""
+
+    if command == "" or command == "version" then
+        showVersion()
+        return
+    end
+
+    if command == "status" then
+        showStatus()
+        return
+    end
+
+    if command == "import" then
+        Sx.UI.ImportDialog.Show()
+        return
+    end
+
+    if command == "index" then
+        showIndex(argument)
+        return
+    end
+
+    if command == "list" then
+        setListState(argument)
+        return
+    end
+
+    if command == "tooltip" then
+        setTooltipState(argument)
+        return
+    end
+
+    if command == "link" then
+        showItemLink(argument)
+        return
+    end
+
+    Sx.Print(Sx.GetString("HELP_MESSAGE"))
+end

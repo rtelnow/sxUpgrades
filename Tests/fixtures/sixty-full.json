@@ -1,0 +1,42 @@
+{
+  "name": "Full Test",
+  "phase": 1,
+  "character": {
+    "level": 70,
+    "faction": "Alliance"
+  },
+  "items": [
+    {
+      "name": "Test Helm",
+      "id": 29076,
+      "slot": "HEAD",
+      "enchant": {
+        "name": "Test Glyph",
+        "id": 3002,
+        "itemId": 29191
+      },
+      "gems": [
+        {
+          "name": "Test Gem A",
+          "id": 24056
+        },
+        {
+          "name": "Test Gem B",
+          "id": 25896
+        }
+      ]
+    },
+    {
+      "name": "Test Ring",
+      "id": 28793,
+      "slot": "FINGER_1"
+    }
+  ],
+  "wishlist": [
+    {
+      "name": "Ignored Wishlist Item",
+      "id": 30000,
+      "type": "ITEM"
+    }
+  ]
+}
