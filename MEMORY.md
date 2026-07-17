@@ -9,9 +9,8 @@
 
 ### Next Steps
 
-1. Create a local Git checkpoint for the verified D2.1 phase if the Git executable is available.
-2. Propose the focused D2.2 Gear + Import UI plan and wait for owner approval.
-3. Do not begin D2.2 implementation until the owner approves that plan.
+1. Propose the focused D2.2 Gear + Import UI plan and wait for owner approval.
+2. Do not begin D2.2 implementation until the owner approves that plan.
 
 ## Architectural Decisions
 
@@ -32,7 +31,7 @@
 
 ## Known Issues & Quirks
 
-- The local PC workspace is the source of truth. It is a Git worktree on `main`; D1.6 is checkpointed as `34c3637`. The configured Git executable is not currently discoverable from the active PowerShell PATH, so do not claim further Git status/commit results until it is located again. Do not replace local history with the unrelated remote template history and do not push unless requested.
+- The local PC workspace is the source of truth. The bundled Git executable is available through the Codex workspace runtime. D1.6 is checkpointed as `34c3637`, D2.1 as `f65f5d3`, and the old unrelated GitHub template history was connected through the content-preserving merge `fb36180`. The project tree remained identical, no force-push was used, and `main` was published to `origin/main` after the owner explicitly requested it.
 - No Lua syntax checker or test runner has been confirmed in the environment. Do not report syntax/test success until a tool is detected or a harness is added.
 - D1.3 fixture parsing is verified in the real client through the Enter fallback: minimal `1/0/0/0`, full `2/2/1/0` plus one ignored wishlist entry, and invalid JSON rejection all matched expectations. Enter could add trailing whitespace after preview and trigger OnTextChanged, which immediately disabled Import as New again. The installed build compares trimmed source text before invalidating preview and still uses direct button `OnMouseDown`. Automated client control is prohibited; continue with owner-performed tests only.
 - D1.3 Minimal Test committed successfully as a new list in the real client. Chat reported `Imported list: Minimal Test`, and `/sx status` reported DB schema 1 and `Lists: 1`.
