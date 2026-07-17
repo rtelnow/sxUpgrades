@@ -28,8 +28,12 @@ function Widgets.CreateSectionTitle(parent, text)
 end
 
 local function setButtonVisual(button, hovered)
-    local backgroundColor = hovered and Theme.colors.rowHover or Theme.colors.row
-    local borderColor = hovered and Theme.colors.gold or Theme.colors.borderMuted
+    local backgroundColor = hovered
+        and (button.sxHoverBackground or Theme.colors.rowHover)
+        or (button.sxNormalBackground or Theme.colors.row)
+    local borderColor = hovered
+        and (button.sxHoverBorder or Theme.colors.gold)
+        or (button.sxNormalBorder or Theme.colors.borderMuted)
     Theme.SetBackdropColors(button, backgroundColor, borderColor)
 end
 
@@ -37,6 +41,10 @@ function Widgets.CreateButton(parent, width, height, text)
     local button = CreateFrame("Button", nil, parent, getBackdropTemplate())
     button:SetSize(width, height)
     button.sxEnabled = true
+    button.sxNormalBackground = Theme.colors.row
+    button.sxNormalBorder = Theme.colors.borderMuted
+    button.sxHoverBackground = Theme.colors.rowHover
+    button.sxHoverBorder = Theme.colors.gold
     Theme.ApplyBackdrop(button, Theme.colors.row, Theme.colors.borderMuted)
 
     local label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -68,6 +76,14 @@ function Widgets.CreateButton(parent, width, height, text)
 
     function button:SetTooltip(value)
         self.sxTooltip = value
+    end
+
+    function button:SetColors(normalBackground, normalBorder, hoverBackground, hoverBorder)
+        self.sxNormalBackground = normalBackground or Theme.colors.row
+        self.sxNormalBorder = normalBorder or Theme.colors.borderMuted
+        self.sxHoverBackground = hoverBackground or Theme.colors.rowHover
+        self.sxHoverBorder = hoverBorder or Theme.colors.gold
+        setButtonVisual(self, false)
     end
 
     button:SetScript("OnEnter", function(self)

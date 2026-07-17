@@ -295,6 +295,130 @@ function Sx.Game.GetItemName(itemID)
     return itemName
 end
 
+function Sx.Game.GetItemDisplayInfo(itemID)
+    itemID = Sx.Game.GetItemID(itemID)
+    if not itemID or not GetItemInfo then
+        return nil
+    end
+
+    local itemName, itemLink, quality, itemLevel, _, _, _, _, _, icon = GetItemInfo(itemID)
+    if type(itemName) ~= "string" or itemName == "" then
+        return nil
+    end
+
+    return {
+        itemID = itemID,
+        name = itemName,
+        link = itemLink,
+        quality = tonumber(quality),
+        itemLevel = tonumber(itemLevel),
+        icon = icon,
+    }
+end
+
+function Sx.Game.GetItemQualityColor(quality)
+    quality = tonumber(quality)
+
+    if quality and type(_G.GetItemQualityColor) == "function" then
+        local ok, red, green, blue = pcall(_G.GetItemQualityColor, quality)
+        if ok and type(red) == "number" and type(green) == "number" and type(blue) == "number" then
+            return red, green, blue
+        end
+    end
+
+    local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    if type(color) == "table" then
+        return color.r or 1, color.g or 1, color.b or 1
+    end
+
+    return 0.91, 0.88, 0.81
+end
+
+function Sx.Game.GetSpellDisplayInfo(spellID)
+    spellID = Sx.Game.GetItemID(spellID)
+    if not spellID or type(_G.GetSpellInfo) ~= "function" then
+        return nil
+    end
+
+    local name, _, icon = _G.GetSpellInfo(spellID)
+    if type(name) ~= "string" or name == "" then
+        return nil
+    end
+
+    return {
+        spellID = spellID,
+        name = name,
+        icon = icon,
+    }
+end
+
+function Sx.Game.ShowItemTooltip(owner, itemID)
+    itemID = Sx.Game.GetItemID(itemID)
+    if not owner or not itemID or not GameTooltip then
+        return nil
+    end
+
+    local itemLink = Sx.Game.GetItemLink(itemID) or ("item:" .. itemID)
+    if type(GameTooltip.SetOwner) ~= "function" or type(GameTooltip.SetHyperlink) ~= "function" then
+        return nil
+    end
+
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local shown = pcall(GameTooltip.SetHyperlink, GameTooltip, itemLink)
+    if not shown then
+        return nil
+    end
+
+    GameTooltip:Show()
+    return true
+end
+
+function Sx.Game.HideItemTooltip(owner)
+    if not GameTooltip or type(GameTooltip.Hide) ~= "function" then
+        return
+    end
+
+    if type(GameTooltip.GetOwner) == "function" then
+        local ok, tooltipOwner = pcall(GameTooltip.GetOwner, GameTooltip)
+        if ok and tooltipOwner ~= owner then
+            return
+        end
+    end
+
+    GameTooltip:Hide()
+end
+
+function Sx.Game.ShowEnhancementTooltip(owner, itemID, spellID)
+    itemID = Sx.Game.GetItemID(itemID)
+    if itemID then
+        return Sx.Game.ShowItemTooltip(owner, itemID)
+    end
+
+    spellID = Sx.Game.GetItemID(spellID)
+    if not owner or not spellID or not GameTooltip then
+        return nil
+    end
+
+    if type(GameTooltip.SetOwner) ~= "function" then
+        return nil
+    end
+
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local shown
+    if type(GameTooltip.SetSpellByID) == "function" then
+        shown = pcall(GameTooltip.SetSpellByID, GameTooltip, spellID)
+    elseif type(GameTooltip.SetHyperlink) == "function" then
+        shown = pcall(GameTooltip.SetHyperlink, GameTooltip, "spell:" .. spellID)
+    end
+
+    if not shown then
+        return nil
+    end
+
+    GameTooltip:Show()
+    return true
+end
+
 function Sx.Game.GetGemSocketTypes(itemID)
     itemID = Sx.Game.GetItemID(itemID)
     if not itemID or not GetItemInfo then

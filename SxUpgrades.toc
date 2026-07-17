@@ -19,6 +19,7 @@ Import\Validate.lua
 Import\Sixty.lua
 UI\Theme.lua
 UI\Widgets.lua
+UI\GearView.lua
 UI\ImportDialog.lua
 UI\MainWindow.lua
 Core\Events.lua

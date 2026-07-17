@@ -2,15 +2,16 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.1 — Main Window (complete)
-**Current goal:** Prepare a focused D2.2 Gear + Import UI plan without starting implementation before owner approval.
+**Current phase:** D2.2 — Gear + Import UI (complete)
+**Current goal:** Prepare a focused D2.3 Sources plan without starting implementation before owner approval.
 
-**State:** D2.1 passed its complete real-client gate. The owner confirmed that the dark/gold three-column shell works, opens through `/sx`, closes through Escape, moves by dragging, and persists its position. The profile/list display and Import entry point are present. Gear rows and source content remain outside D2.1.
+**State:** D2.2 passed its complete real-client gate after three review revisions. Ordered slots, aggregated desired-item rows, quality colors, item icons, standard hover tooltips, list toggles, repeat import, and item-cache refresh all work in the target client. Every imported gem/enchant renders as its own mockup-style card with list color, icon, fully wrapped name, and list name. Items with no imported enhancements have no expand action. Item metadata reads `ID … | Lists:` followed immediately by one colored marker per list. Sources and bosses remain outside this completed phase.
 
 ### Next Steps
 
-1. Propose the focused D2.2 Gear + Import UI plan and wait for owner approval.
-2. Do not begin D2.2 implementation until the owner approves that plan.
+1. Create a local Git checkpoint for the verified D2.2 phase.
+2. Propose the focused D2.3 source-pack and boss-needs index plan and wait for owner approval.
+3. Do not begin D2.3 implementation until the owner approves that plan.
 
 ## Architectural Decisions
 
@@ -69,7 +70,7 @@
 - [x] D1.5 — Tooltip. Real-client gate passed.
 - [x] D1.6 — Day 1 gate. Real-export end-to-end gate passed.
 - [x] D2.1 — Main Window. Real-client gate passed.
-- [ ] D2.2 — Gear + Import UI.
+- [x] D2.2 — Gear + Import UI. Real-client gate passed.
 - [ ] D2.3 — Sources.
 - [ ] D2.4 — Boss UI.
 - [ ] D2.5 — Visual pass.
@@ -77,4 +78,4 @@
 
 ## Last Handoff
 
-D2.1 is complete and accepted in the real client. The main window opens with `/sx`, closes with Escape, moves, persists its position, displays the current profile/lists, and exposes the Import entry point. Create its local checkpoint, then propose D2.2 without starting it before owner approval.
+D2.2 is complete and accepted in the real client. The final layout keeps list markers directly after `Lists:`, disables expansion when no enhancements exist, and renders each gem/enchant as a full mockup-style card. Create the local checkpoint, then propose D2.3 without starting source work before owner approval.

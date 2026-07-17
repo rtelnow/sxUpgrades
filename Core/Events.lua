@@ -157,18 +157,23 @@ end
 
 function Sx.Events.GET_ITEM_INFO_RECEIVED(itemID, success)
     itemID = Sx.Game.GetItemID(itemID)
-    if not itemID or not pendingItemLinks[itemID] then
+    if not itemID then
         return
     end
 
-    pendingItemLinks[itemID] = nil
-    local itemLink = success ~= false and Sx.Game.GetItemLink(itemID)
-    if itemLink then
-        printItemLink(itemLink)
-        return
+    if pendingItemLinks[itemID] then
+        pendingItemLinks[itemID] = nil
+        local itemLink = success ~= false and Sx.Game.GetItemLink(itemID)
+        if itemLink then
+            printItemLink(itemLink)
+        else
+            Sx.Print(Sx.GetString("ITEM_LINK_UNAVAILABLE"))
+        end
     end
 
-    Sx.Print(Sx.GetString("ITEM_LINK_UNAVAILABLE"))
+    if Sx.UI.GearView then
+        Sx.UI.GearView.OnItemDataReceived(itemID, success)
+    end
 end
 
 function Sx.Events.ADDON_LOADED(loadedAddonName)

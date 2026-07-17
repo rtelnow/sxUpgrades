@@ -189,7 +189,7 @@ local function refreshListButtons(frame, profile, lists)
         local borderColor = list.id == profile.activeListId
             and Theme.colors.gold
             or Theme.colors.borderMuted
-        Theme.SetBackdropColors(button, Theme.colors.row, borderColor)
+        button:SetColors(Theme.colors.row, borderColor)
         button:Show()
         previous = button
     end
@@ -206,6 +206,9 @@ function MainWindow.Refresh()
         frame.profileBox:SetLabel(Sx.GetString("MAIN_PROFILE_EMPTY"))
         frame.phaseBox:SetLabel(Sx.GetString("MAIN_PHASE_NONE"))
         refreshListButtons(frame, {}, {})
+        frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), 0))
+        frame.footerSummary:SetText(string.format(Sx.GetString("MAIN_SUMMARY"), 0))
+        Sx.UI.GearView.Refresh(nil)
         return
     end
 
@@ -220,6 +223,7 @@ function MainWindow.Refresh()
     end
 
     refreshListButtons(frame, profile, lists)
+    Sx.UI.GearView.Refresh(profile)
     frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), #lists))
     frame.footerSummary:SetText(string.format(
         Sx.GetString("MAIN_SUMMARY"),
@@ -290,7 +294,7 @@ local function createMainWindow()
     local closeButton = Widgets.CreateButton(header, 36, 36, "X")
     closeButton:SetPoint("TOPRIGHT", -8, -9)
     closeButton.label:SetTextColor(1, 0.82, 0.20)
-    Theme.SetBackdropColors(closeButton, { 0.28, 0.03, 0.02, 1 }, Theme.colors.gold)
+    closeButton:SetColors({ 0.28, 0.03, 0.02, 1 }, Theme.colors.gold)
     closeButton:SetAction(function()
         frame:Hide()
     end)
@@ -381,6 +385,8 @@ local function createMainWindow()
     rightColumn:SetPoint("TOPLEFT", centerColumn, "TOPRIGHT", gap, 0)
     rightColumn:SetPoint("BOTTOMRIGHT")
     frame.rightColumn = rightColumn
+
+    Sx.UI.GearView.Create(leftColumn, centerColumn)
 
     frame:SetScript("OnShow", MainWindow.Refresh)
     frame:Hide()
