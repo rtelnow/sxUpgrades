@@ -2,16 +2,16 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.2 — Gear + Import UI (complete)
-**Current goal:** Prepare a focused D2.3 Sources plan without starting implementation before owner approval.
+**Current phase:** D2.3 — Sources (complete)
+**Current goal:** Prepare the focused D2.4 Boss UI plan and wait for owner approval before implementation.
 
-**State:** D2.2 passed its complete real-client gate after three review revisions. Ordered slots, aggregated desired-item rows, quality colors, item icons, standard hover tooltips, list toggles, repeat import, and item-cache refresh all work in the target client. Every imported gem/enchant renders as its own mockup-style card with list color, icon, fully wrapped name, and list name. Items with no imported enhancements have no expand action. Item metadata reads `ID … | Lists:` followed immediately by one colored marker per list. Sources and bosses remain outside this completed phase.
+**State:** D2.3 passed its real-client gate. A reproducible generator normalized AtlasLootClassic TBC `v2.5.5.12275` into 26 instances, 110 ordered bosses, and 3,952 item-source records with GPL-2.0 provenance, source hashes, and the full license text. Runtime initialization validates the pack, resolves token gear to its actual boss, and rebuilds `bossNeeds` plus safe non-boss/unknown sections from enabled lists. In the target client, item 29076 resolved to Karazhan — Prince Malchezaar, `/sx index 29076` reported two memberships, and the full 16-row Karazhan diagnostic reported four correct entries: Prince Malchezaar 3 and Nightbane 1. The extra two entries were independently confirmed as P2-list items 28766 (Prince) and 28606 (Nightbane).
 
 ### Next Steps
 
-1. Create a local Git checkpoint for the verified D2.2 phase.
-2. Propose the focused D2.3 source-pack and boss-needs index plan and wait for owner approval.
-3. Do not begin D2.3 implementation until the owner approves that plan.
+1. Create the local Git checkpoint for verified D2.3.
+2. Propose a focused D2.4 plan for the right-column raid/boss accordion, item rows, hover tooltips, and Shift-click.
+3. Do not begin D2.4 implementation until the owner approves that plan.
 
 ## Architectural Decisions
 
@@ -53,7 +53,7 @@
 - Inline gem/enchant labels must append a concise English effect summary in parentheses, derived from the item's own game tooltip when available (for example `+6 SP, +6 STA` or `-10% Stun Duration`).
 - The first real export revealed that Sixty Upgrades represents many crafted enchants with `spellId` instead of `itemId`. Preserve this optional field and scan the spell tooltip so those enchant effects can also receive compact summaries.
 - D1.5 final inline-layout/effect-summary gate passed in the real client; the owner accepted the result.
-- The exact distribution/license treatment of the generated AtlasLoot-derived source pack must be audited before public release.
+- The generated AtlasLoot-derived source pack now includes pinned provenance, hashes, a GPL-2.0-only notice, and the full upstream GPL v2 text. Before public release, confirm that the overall Sx Upgrades distribution license is GPL-compatible; changing the project's top-level license requires an explicit owner decision.
 - Public release should not imply official Sixty Upgrades partnership; request permission for compatibility wording before publishing.
 - The two-day estimate is high risk. P1 features and decorative polish must not displace the four P0 flows.
 
@@ -71,11 +71,11 @@
 - [x] D1.6 — Day 1 gate. Real-export end-to-end gate passed.
 - [x] D2.1 — Main Window. Real-client gate passed.
 - [x] D2.2 — Gear + Import UI. Real-client gate passed.
-- [ ] D2.3 — Sources.
+- [x] D2.3 — Sources. Real-client source resolution and full Karazhan boss/count gate passed.
 - [ ] D2.4 — Boss UI.
 - [ ] D2.5 — Visual pass.
 - [ ] D2.6 — Release candidate.
 
 ## Last Handoff
 
-D2.2 is complete and accepted in the real client. The final layout keeps list markers directly after `Lists:`, disables expansion when no enhancements exist, and renders each gem/enchant as a full mockup-style card. Create the local checkpoint, then propose D2.3 without starting source work before owner approval.
+D2.3 is complete and accepted in the real client. Source resolution, token indirection, full ordered boss lists, and distinct-entry counts matched the active lists exactly. The next phase is D2.4 Boss UI; propose its focused plan and wait for owner approval before changing the right column.

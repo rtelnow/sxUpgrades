@@ -13,6 +13,10 @@ Core\Init.lua
 Core\GameAdapter.lua
 Core\DB.lua
 Core\Profiles.lua
+Data\TBC\Metadata.lua
+Data\TBC\Instances.lua
+Data\TBC\Sources.lua
+Core\Sources.lua
 Core\Index.lua
 Tooltip\Hook.lua
 Import\Validate.lua

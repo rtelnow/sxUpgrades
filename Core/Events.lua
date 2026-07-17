@@ -69,6 +69,85 @@ local function showIndex(argument)
     end
 end
 
+local function showItemSource(argument)
+    if Sx.startupError or not Sx.isReady then
+        showStartupError(Sx.startupError or "SOURCE_DATA_INVALID")
+        return
+    end
+
+    local itemID = tonumber(argument)
+    if not itemID or itemID <= 0 or itemID ~= math.floor(itemID) then
+        Sx.Print(Sx.GetString("SOURCE_USAGE"))
+        return
+    end
+
+    local sources = Sx.Sources.GetItemSources(itemID)
+    local count = sources and #sources or 0
+    Sx.Print(string.format(Sx.GetString("SOURCE_ITEM_HEADER"), itemID, count))
+    if count == 0 then
+        Sx.Print(string.format(Sx.GetString("SOURCE_ITEM_OTHER"), Sx.GetString("SOURCE_UNKNOWN")))
+        return
+    end
+
+    for _, source in ipairs(sources) do
+        if source.type == "BOSS" then
+            local instance = Sx.Sources.GetInstance(source.instance)
+            local boss = Sx.Sources.GetBoss(source.instance, source.boss)
+            local instanceName = Sx.Sources.GetLocalizedName(instance) or source.instance
+            local bossName = Sx.Sources.GetLocalizedName(boss) or source.boss
+            Sx.Print(string.format(Sx.GetString("SOURCE_ITEM_BOSS"), instanceName, bossName))
+        else
+            local label = source.profession or source.name or source.type or Sx.GetString("SOURCE_UNKNOWN")
+            local instance = source.instance and Sx.Sources.GetInstance(source.instance) or nil
+            local instanceName = Sx.Sources.GetLocalizedName(instance)
+            if instanceName then
+                label = instanceName .. " — " .. label
+            end
+            Sx.Print(string.format(Sx.GetString("SOURCE_ITEM_OTHER"), label))
+        end
+    end
+end
+
+local function showInstanceSources(argument)
+    if Sx.startupError or not Sx.isReady then
+        showStartupError(Sx.startupError or "SOURCE_DATA_INVALID")
+        return
+    end
+
+    if type(argument) ~= "string" or argument == "" then
+        Sx.Print(Sx.GetString("SOURCES_USAGE"))
+        return
+    end
+
+    local instanceKey, instance = Sx.Sources.FindInstance(argument)
+    if not instance then
+        Sx.Print(string.format(Sx.GetString("SOURCE_INSTANCE_NOT_FOUND"), argument))
+        return
+    end
+
+    local totalNeeded = 0
+    for _, boss in ipairs(instance.bosses) do
+        local need = Sx.Index.GetBossNeed(instanceKey, boss.key)
+        totalNeeded = totalNeeded + (need and need.count or 0)
+    end
+
+    local instanceName = Sx.Sources.GetLocalizedName(instance) or instanceKey
+    Sx.Print(string.format(
+        Sx.GetString("SOURCE_INSTANCE_HEADER"),
+        instanceName,
+        #instance.bosses,
+        totalNeeded
+    ))
+
+    for _, boss in ipairs(instance.bosses) do
+        local need = Sx.Index.GetBossNeed(instanceKey, boss.key)
+        local count = need and need.count or 0
+        local bossName = Sx.Sources.GetLocalizedName(boss) or boss.key
+        local messageKey = count > 0 and "SOURCE_BOSS_NEEDED" or "SOURCE_BOSS_EMPTY"
+        Sx.Print(string.format(Sx.GetString(messageKey), count, bossName))
+    end
+end
+
 local function setListState(argument)
     if Sx.startupError or not Sx.isReady then
         showStartupError(Sx.startupError or "INDEX_NOT_READY")
@@ -195,7 +274,14 @@ function Sx.Events.PLAYER_LOGIN()
         return
     end
 
-    local profile, errorCode = Sx.Profiles.EnsureCurrent()
+    local sourcesReady, errorCode = Sx.Sources.Initialize()
+    if not sourcesReady then
+        Sx.startupError = errorCode
+        return
+    end
+
+    local profile
+    profile, errorCode = Sx.Profiles.EnsureCurrent()
     if not profile then
         Sx.startupError = errorCode
         return
@@ -269,6 +355,16 @@ SlashCmdList.SXUPGRADES = function(message)
 
     if command == "index" then
         showIndex(argument)
+        return
+    end
+
+    if command == "source" then
+        showItemSource(argument)
+        return
+    end
+
+    if command == "sources" then
+        showInstanceSources(argument)
         return
     end
 
