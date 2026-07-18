@@ -175,3 +175,52 @@ function Widgets.CreateLabelBox(parent, width, labelText)
 
     return box
 end
+
+function Widgets.CreateOwnedStatus(parent)
+    local status = CreateFrame("Frame", nil, parent)
+    status:SetSize(20, 20)
+    status:EnableMouse(true)
+
+    local ring = status:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    ring:SetPoint("CENTER", 0, 0)
+    ring:SetText("○")
+    status.ring = ring
+
+    local check = status:CreateTexture(nil, "OVERLAY")
+    check:SetSize(18, 18)
+    check:SetPoint("CENTER", 0, 0)
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    check:SetVertexColor(unpack(Theme.colors.success))
+    check:Hide()
+    status.check = check
+
+    status:SetScript("OnEnter", function(self)
+        Widgets.ShowTextTooltip(self, self.sxTooltip, "ANCHOR_TOP")
+    end)
+    status:SetScript("OnLeave", Widgets.HideTextTooltip)
+    status:SetScript("OnHide", Widgets.HideTextTooltip)
+
+    return status
+end
+
+function Widgets.RefreshOwnedStatus(status, itemID)
+    local ownedReady = Sx.Owned and Sx.Owned.IsReady()
+    local owned = ownedReady and Sx.Owned.IsOwned(itemID)
+    local bankScanned = ownedReady and Sx.Owned.IsBankScanned()
+
+    status.check:Hide()
+    if owned then
+        status.ring:SetText("○")
+        status.ring:SetTextColor(unpack(Theme.colors.success))
+        status.check:Show()
+        status.sxTooltip = Sx.GetString("OWNED_STATUS_PRESENT")
+    elseif not bankScanned then
+        status.ring:SetText("?")
+        status.ring:SetTextColor(unpack(Theme.colors.gold))
+        status.sxTooltip = Sx.GetString("OWNED_STATUS_BANK_UNKNOWN")
+    else
+        status.ring:SetText("○")
+        status.ring:SetTextColor(unpack(Theme.colors.muted))
+        status.sxTooltip = Sx.GetString("OWNED_STATUS_MISSING")
+    end
+end

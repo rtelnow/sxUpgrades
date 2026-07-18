@@ -4,7 +4,7 @@ local SCHEMA_VERSION = 1
 
 local ACCOUNT_DEFAULTS = {
     schemaVersion = SCHEMA_VERSION,
-    addonVersion = "0.2.0",
+    addonVersion = "0.3.0",
     settings = {
         tooltipEnabled = true,
         showEnhancementRecommendations = true,
@@ -18,6 +18,11 @@ local ACCOUNT_DEFAULTS = {
 }
 
 local CHARACTER_DEFAULTS = {
+    owned = {
+        bankScanned = false,
+        bankScannedAt = 0,
+        bankItems = {},
+    },
     ui = {
         point = "CENTER",
         relativePoint = "CENTER",
@@ -156,21 +161,52 @@ local function validateCharacterDB(database)
         return nil, errorCode
     end
 
-    if not database.ui then
-        return true, nil
-    end
+    if database.ui then
+        for _, key in ipairs({ "point", "relativePoint", "selectedInstance" }) do
+            valid, errorCode = validateOptionalType(database.ui, key, "string")
+            if not valid then
+                return nil, errorCode
+            end
+        end
 
-    for _, key in ipairs({ "point", "relativePoint", "selectedInstance" }) do
-        valid, errorCode = validateOptionalType(database.ui, key, "string")
-        if not valid then
-            return nil, errorCode
+        for _, key in ipairs({ "x", "y", "scale", "width", "height", "minimapAngle" }) do
+            valid, errorCode = validateOptionalType(database.ui, key, "number")
+            if not valid then
+                return nil, errorCode
+            end
         end
     end
 
-    for _, key in ipairs({ "x", "y", "scale", "width", "height", "minimapAngle" }) do
-        valid, errorCode = validateOptionalType(database.ui, key, "number")
+    valid, errorCode = validateOptionalType(database, "owned", "table")
+    if not valid then
+        return nil, errorCode
+    end
+
+    if database.owned then
+        valid, errorCode = validateOptionalType(database.owned, "bankScanned", "boolean")
         if not valid then
             return nil, errorCode
+        end
+
+        valid, errorCode = validateOptionalType(database.owned, "bankScannedAt", "number")
+        if not valid then
+            return nil, errorCode
+        end
+
+        valid, errorCode = validateOptionalType(database.owned, "bankItems", "table")
+        if not valid then
+            return nil, errorCode
+        end
+
+        if database.owned.bankItems then
+            for itemID, present in pairs(database.owned.bankItems) do
+                if type(itemID) ~= "number"
+                    or itemID <= 0
+                    or itemID ~= math.floor(itemID)
+                    or present ~= true then
+                    return nil, "INVALID_DB_FIELD"
+                end
+            end
         end
     end
 
@@ -327,6 +363,48 @@ function Sx.DB.SetMinimapAngle(angle)
 
     local nextCharacter = copyValue(Sx.DB.GetCharacter())
     nextCharacter.ui.minimapAngle = angle % 360
+
+    SxUpgradesCharDB = nextCharacter
+    Sx.DB.character = nextCharacter
+
+    return true, nil
+end
+
+function Sx.DB.GetBankSnapshot()
+    local character = Sx.DB.GetCharacter()
+    local owned = character and character.owned
+    if not owned then
+        return {}, false, 0
+    end
+
+    return owned.bankItems or {}, owned.bankScanned == true, tonumber(owned.bankScannedAt) or 0
+end
+
+function Sx.DB.SetBankSnapshot(itemSet, scannedAt)
+    if type(itemSet) ~= "table" or type(scannedAt) ~= "number" then
+        return nil, "INVALID_DB_FIELD"
+    end
+
+    local normalizedItems = {}
+    for itemID, present in pairs(itemSet) do
+        if type(itemID) ~= "number"
+            or itemID <= 0
+            or itemID ~= math.floor(itemID)
+            or present ~= true then
+            return nil, "INVALID_DB_FIELD"
+        end
+        normalizedItems[itemID] = true
+    end
+
+    if not Sx.DB.IsReady() then
+        return nil, "DB_NOT_READY"
+    end
+
+    local nextCharacter = copyValue(Sx.DB.GetCharacter())
+    nextCharacter.owned = nextCharacter.owned or {}
+    nextCharacter.owned.bankScanned = true
+    nextCharacter.owned.bankScannedAt = scannedAt
+    nextCharacter.owned.bankItems = normalizedItems
 
     SxUpgradesCharDB = nextCharacter
     Sx.DB.character = nextCharacter

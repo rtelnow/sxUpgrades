@@ -2,6 +2,32 @@ local addonName, Sx = ...
 
 local eventFrame = CreateFrame("Frame")
 local pendingItemLinks = {}
+local reportedOwnedErrors = {}
+
+local function reportOwnedError(errorCode)
+    errorCode = errorCode or "OWNED_SCAN_FAILED"
+    if reportedOwnedErrors[errorCode] then
+        return
+    end
+
+    reportedOwnedErrors[errorCode] = true
+    Sx.Print(string.format(
+        Sx.GetString("OWNED_STATE_UNAVAILABLE"),
+        Sx.GetString(errorCode)
+    ))
+end
+
+local function callOwned(methodName)
+    local method = Sx.Owned and Sx.Owned[methodName]
+    if type(method) ~= "function" or not Sx.Owned.IsReady() then
+        return
+    end
+
+    local callOk, success, errorCode = pcall(method)
+    if not callOk or not success then
+        reportOwnedError(callOk and errorCode or "OWNED_SCAN_FAILED")
+    end
+end
 
 local function printItemLink(itemLink)
     Sx.Print(string.format(Sx.GetString("ITEM_LINK_MESSAGE"), itemLink))
@@ -234,6 +260,25 @@ local function showItemLink(argument)
     Sx.Print(string.format(Sx.GetString("ITEM_LINK_LOADING"), itemID))
 end
 
+local function showOwnedState(argument)
+    if not Sx.Owned or not Sx.Owned.IsReady() then
+        Sx.Print(Sx.GetString("OWNED_STATE_NOT_READY"))
+        return
+    end
+
+    local itemID = Sx.Game.GetItemID(argument)
+    if not itemID then
+        Sx.Print(Sx.GetString("OWNED_USAGE"))
+        return
+    end
+
+    local status = Sx.Owned.GetStatus(itemID)
+    local messageKey = status == "PRESENT" and "OWNED_RESULT_PRESENT"
+        or status == "BANK_UNKNOWN" and "OWNED_RESULT_BANK_UNKNOWN"
+        or "OWNED_RESULT_MISSING"
+    Sx.Print(string.format(Sx.GetString(messageKey), itemID))
+end
+
 function Sx.Events.GET_ITEM_INFO_RECEIVED(itemID, success)
     itemID = Sx.Game.GetItemID(itemID)
     if not itemID then
@@ -290,6 +335,11 @@ function Sx.Events.PLAYER_LOGIN()
         return
     end
 
+    local ownedCallOk, ownedReady, ownedError = pcall(Sx.Owned.Initialize)
+    if not ownedCallOk or not ownedReady then
+        reportOwnedError(ownedCallOk and ownedError or "OWNED_SCAN_FAILED")
+    end
+
     local tooltipReady
     tooltipReady, errorCode = Sx.Tooltip.Initialize()
     if not tooltipReady then
@@ -314,6 +364,34 @@ function Sx.Events.PLAYER_LOGIN()
     Sx.isReady = true
 end
 
+function Sx.Events.PLAYER_EQUIPMENT_CHANGED()
+    callOwned("RefreshCarried")
+end
+
+function Sx.Events.BAG_UPDATE_DELAYED()
+    callOwned("RefreshContainers")
+end
+
+function Sx.Events.BANKFRAME_OPENED()
+    callOwned("OpenBank")
+end
+
+function Sx.Events.BANKFRAME_CLOSED()
+    callOwned("CloseBank")
+end
+
+function Sx.Events.PLAYERBANKSLOTS_CHANGED()
+    if Sx.Owned and Sx.Owned.IsBankOpen() then
+        callOwned("RefreshContainers")
+    end
+end
+
+function Sx.Events.PLAYERBANKBAGSLOTS_CHANGED()
+    if Sx.Owned and Sx.Owned.IsBankOpen() then
+        callOwned("RefreshContainers")
+    end
+end
+
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     local handler = Sx.Events[event]
     if handler then
@@ -324,6 +402,12 @@ end)
 eventFrame:RegisterEvent("ADDON_LOADED")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+eventFrame:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+eventFrame:RegisterEvent("BAG_UPDATE_DELAYED")
+eventFrame:RegisterEvent("BANKFRAME_OPENED")
+eventFrame:RegisterEvent("BANKFRAME_CLOSED")
+eventFrame:RegisterEvent("PLAYERBANKSLOTS_CHANGED")
+eventFrame:RegisterEvent("PLAYERBANKBAGSLOTS_CHANGED")
 
 -- WoW requires these global slash-command registration keys.
 SLASH_SXUPGRADES1 = "/sx"
@@ -390,6 +474,11 @@ SlashCmdList.SXUPGRADES = function(message)
 
     if command == "link" then
         showItemLink(argument)
+        return
+    end
+
+    if command == "owned" then
+        showOwnedState(argument)
         return
     end
 

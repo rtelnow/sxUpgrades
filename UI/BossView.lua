@@ -490,8 +490,12 @@ local function createItemRow(view, index)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.icon = icon
 
+    local ownedStatus = Widgets.CreateOwnedStatus(row)
+    ownedStatus:SetPoint("TOPLEFT", icon, "TOPRIGHT", 2, 0)
+    row.ownedStatus = ownedStatus
+
     local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", 61, -7)
+    name:SetPoint("TOPLEFT", ownedStatus, "TOPRIGHT", 4, -1)
     name:SetPoint("TOPRIGHT", -8, -7)
     name:SetJustifyH("LEFT")
     if name.SetWordWrap then
@@ -580,6 +584,7 @@ local function refreshItemRow(view, row, membership, source, yOffset)
     row:SetPoint("TOPRIGHT", view.area.content, "TOPRIGHT", 0, -yOffset)
     row.itemID = itemID
     row.icon:SetTexture(icon)
+    Widgets.RefreshOwnedStatus(row.ownedStatus, itemID)
     row.marker:SetVertexColor(listColor[1] or 1, listColor[2] or 1, listColor[3] or 1, 1)
     row.itemName:SetText(itemName)
     row.itemName:SetTextColor(red, green, blue)

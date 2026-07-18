@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-07-18
+
+- Added automatic binary item-availability detection across equipped items,
+  carried bags, and the current character's personal bank.
+- Added a persisted personal-bank snapshot that refreshes when the bank opens.
+- Added truthful owned, missing, and bank-not-yet-scanned markers in Gear and
+  Loot Sources.
+- Added `/sx owned <itemID>` for availability diagnostics.
+
 ## 0.2.0 — 2026-07-18
 
 - Added a native minimap button using the standalone Sx Upgrades icon.

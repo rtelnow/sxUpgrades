@@ -2,18 +2,20 @@
 
 ## Active Phase & Goal
 
-**Current phase:** P1.1 — Minimap Button (complete)
-**Current goal:** Preserve the verified 0.2.0 checkpoint and await the owner's next P1 direction.
+**Current phase:** P1.2 — Automatic Owned State (complete)
+**Current goal:** Preserve the verified 0.3.0 checkpoint and await the owner's next P1 direction.
 
-**State:** D2.6/MVP 0.1.0 remains accepted, and P1.1 passed its real-client gate. The owner confirmed that the minimap button, main-window toggle, drag behavior, and persistence work. Version 0.2.0 records the native button using `Media/MinimapIcon.tga`; its angle is stored per character through the existing schema-1 UI state, and optional initialization cannot block the accepted P0 flows. The owner approved adding the non-TOC texture to the protected release packager. TOC existence/uniqueness, locale parity, Lua 5.1 banned-pattern, initialization-order, DB copy-then-swap, exact archive manifest/content hashes, and installed-file hashes passed locally. `dist/SxUpgrades-0.2.0.zip` contains 33 expected files and has SHA-256 `04ABB35EEE46FF61CD99A13A3DFB6C08BF2CD8C650F3909F879E84930B919332`. The 27 installed runtime/asset files match the workspace. Exact equipped gem/enchant validation remains deferred, and a standalone Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0, P1.1/0.2.0, and P1.2/0.3.0 are accepted. The owner verified binary availability from carried bags, equipped items, an open personal bank, the cached bank snapshot after closing the bank and `/reload`, and markers in both Gear and Loot Sources. Manual flags and copy counts remain excluded. `Core/Owned.lua` unions equipped/carried itemIDs with a schema-1 per-character bank snapshot; before the first scan an absent carried item truthfully shows `?`. `/sx owned <itemID>` passed against bag, bank, and equipped items. `dist/SxUpgrades-0.3.0.zip` passed its exact 34-file manifest/content-hash audit and has SHA-256 `AE15B55A6148ADB75784FF620A18206133209C0CEEBDEE1BD6E85C8B50B09950`. Exact gem/enchant validation remains deferred, and a standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Create the verified local P1.1 checkpoint.
-2. Preserve 0.2.0 and do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
+1. Preserve verified version 0.3.0 and its local checkpoint.
+2. Do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
 
 ## Architectural Decisions
 
+- 2026-07-18 — The owner removed manual acquired-item marking from the product roadmap. Any future owned/progress state must come from verified game data rather than a user-maintained flag.
+- 2026-07-18 — Automatic owned-state is binary per itemID: present or absent across equipped slots, carried bags, and the current character's bank/bank bags; copy counts are intentionally out of scope. Bank data is refreshed and persisted when the bank is opened because the WoW API cannot inspect closed-bank contents remotely; the UI must not imply an unscanned bank is current.
 - 2026-07-17 — Build a standalone modular WoW addon using Lua 5.1-compatible syntax and native WoW Frame APIs.
 - 2026-07-17 — Target TBC Classic Anniversary 2.5.6 with `## Interface: 20506` for MVP.
 - 2026-07-17 — Use manual official Sixty Upgrades JSON copy/paste; no HTTP, hidden GraphQL, server, or companion app.

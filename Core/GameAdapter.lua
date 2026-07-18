@@ -27,6 +27,72 @@ local GEM_SOCKET_TYPES_BY_NAME = {
 local enhancementEffectCache = {}
 local enhancementScanner
 
+local function getContainerNumSlots(containerID)
+    if _G.C_Container and type(_G.C_Container.GetContainerNumSlots) == "function" then
+        local ok, slotCount = pcall(_G.C_Container.GetContainerNumSlots, containerID)
+        if ok and type(slotCount) == "number" then
+            return slotCount
+        end
+    end
+
+    if type(_G.GetContainerNumSlots) == "function" then
+        local ok, slotCount = pcall(_G.GetContainerNumSlots, containerID)
+        if ok and type(slotCount) == "number" then
+            return slotCount
+        end
+    end
+
+    return nil
+end
+
+local function getContainerItemID(containerID, slotIndex)
+    if _G.C_Container and type(_G.C_Container.GetContainerItemID) == "function" then
+        local ok, itemID = pcall(_G.C_Container.GetContainerItemID, containerID, slotIndex)
+        if ok then
+            return itemID
+        end
+    end
+
+    if type(_G.GetContainerItemID) == "function" then
+        local ok, itemID = pcall(_G.GetContainerItemID, containerID, slotIndex)
+        if ok then
+            return itemID
+        end
+    end
+
+    if _G.C_Container and type(_G.C_Container.GetContainerItemInfo) == "function" then
+        local ok, info = pcall(_G.C_Container.GetContainerItemInfo, containerID, slotIndex)
+        if ok and type(info) == "table" then
+            return info.itemID or tonumber(string.match(info.hyperlink or "", "item:(%d+)"))
+        end
+    end
+
+    if type(_G.GetContainerItemLink) == "function" then
+        local ok, itemLink = pcall(_G.GetContainerItemLink, containerID, slotIndex)
+        if ok and type(itemLink) == "string" then
+            return tonumber(string.match(itemLink, "item:(%d+)"))
+        end
+    end
+
+    return nil
+end
+
+local function addContainerItems(itemSet, containerID)
+    local slotCount = getContainerNumSlots(containerID)
+    if type(slotCount) ~= "number" then
+        return nil
+    end
+
+    for slotIndex = 1, slotCount do
+        local itemID = tonumber(getContainerItemID(containerID, slotIndex))
+        if itemID and itemID > 0 and itemID == math.floor(itemID) then
+            itemSet[itemID] = true
+        end
+    end
+
+    return true
+end
+
 local EFFECT_LINE_KEYWORDS = {
     "agility",
     "armor",
@@ -264,6 +330,63 @@ function Sx.Game.GetCursorPositionForFrame(frame)
     end
 
     return cursorX / scale, cursorY / scale
+end
+
+function Sx.Game.GetCarriedItemSet()
+    local itemSet = {}
+    local inventoryAvailable = type(_G.GetInventoryItemID) == "function"
+        or type(_G.GetInventoryItemLink) == "function"
+    local containersAvailable = getContainerNumSlots(0) ~= nil
+
+    if not inventoryAvailable and not containersAvailable then
+        return nil, "OWNED_SCAN_FAILED"
+    end
+
+    if inventoryAvailable then
+        local firstSlot = tonumber(_G.INVSLOT_FIRST_EQUIPPED) or 1
+        local lastSlot = tonumber(_G.INVSLOT_LAST_EQUIPPED) or 19
+        for slotIndex = firstSlot, lastSlot do
+            local ok, itemID
+            if type(_G.GetInventoryItemID) == "function" then
+                ok, itemID = pcall(_G.GetInventoryItemID, "player", slotIndex)
+            else
+                local itemLink
+                ok, itemLink = pcall(_G.GetInventoryItemLink, "player", slotIndex)
+                itemID = ok and type(itemLink) == "string"
+                    and tonumber(string.match(itemLink, "item:(%d+)"))
+                    or nil
+            end
+            itemID = ok and tonumber(itemID) or nil
+            if itemID and itemID > 0 and itemID == math.floor(itemID) then
+                itemSet[itemID] = true
+            end
+        end
+    end
+
+    if containersAvailable then
+        local bagSlotCount = tonumber(_G.NUM_BAG_SLOTS) or 4
+        for containerID = 0, bagSlotCount do
+            addContainerItems(itemSet, containerID)
+        end
+    end
+
+    return itemSet, nil
+end
+
+function Sx.Game.GetBankItemSet()
+    local itemSet = {}
+    local bankContainer = tonumber(_G.BANK_CONTAINER) or -1
+    if not addContainerItems(itemSet, bankContainer) then
+        return nil, "BANK_SCAN_UNAVAILABLE"
+    end
+
+    local bagSlotCount = tonumber(_G.NUM_BAG_SLOTS) or 4
+    local bankBagCount = tonumber(_G.NUM_BANKBAGSLOTS) or 7
+    for containerID = bagSlotCount + 1, bagSlotCount + bankBagCount do
+        addContainerItems(itemSet, containerID)
+    end
+
+    return itemSet, nil
 end
 
 function Sx.Game.GetTooltipItem(tooltip)

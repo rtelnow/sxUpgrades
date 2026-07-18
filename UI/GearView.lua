@@ -692,8 +692,12 @@ local function createItemRow(view, index)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.icon = icon
 
+    local ownedStatus = Widgets.CreateOwnedStatus(row)
+    ownedStatus:SetPoint("TOPLEFT", icon, "TOPRIGHT", 2, 0)
+    row.ownedStatus = ownedStatus
+
     local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", 58, -9)
+    name:SetPoint("TOPLEFT", ownedStatus, "TOPRIGHT", 4, -1)
     name:SetPoint("TOPRIGHT", -36, -9)
     name:SetJustifyH("LEFT")
     if name.SetWordWrap then
@@ -800,6 +804,7 @@ local function refreshItemRow(view, row, group, yOffset)
     row.canExpand = canExpand
     row.isExpanded = isExpanded
     row.icon:SetTexture(icon)
+    Widgets.RefreshOwnedStatus(row.ownedStatus, group.itemID)
     row.itemName:SetText(itemName)
     row.itemName:SetTextColor(red, green, blue)
 
