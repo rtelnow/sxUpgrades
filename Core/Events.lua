@@ -253,6 +253,9 @@ function Sx.Events.GET_ITEM_INFO_RECEIVED(itemID, success)
     if Sx.UI.GearView then
         Sx.UI.GearView.OnItemDataReceived(itemID, success)
     end
+    if Sx.UI.BossView then
+        Sx.UI.BossView.OnItemDataReceived(itemID, success)
+    end
 end
 
 function Sx.Events.ADDON_LOADED(loadedAddonName)

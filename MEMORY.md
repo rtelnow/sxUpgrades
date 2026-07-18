@@ -2,16 +2,16 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.3 — Sources (complete)
-**Current goal:** Prepare the focused D2.4 Boss UI plan and wait for owner approval before implementation.
+**Current phase:** D2.5 — Visual Pass (planning)
+**Current goal:** Propose the focused D2.5 visual plan and wait for owner approval before implementation.
 
-**State:** D2.3 passed its real-client gate. A reproducible generator normalized AtlasLootClassic TBC `v2.5.5.12275` into 26 instances, 110 ordered bosses, and 3,952 item-source records with GPL-2.0 provenance, source hashes, and the full license text. Runtime initialization validates the pack, resolves token gear to its actual boss, and rebuilds `bossNeeds` plus safe non-boss/unknown sections from enabled lists. In the target client, item 29076 resolved to Karazhan — Prince Malchezaar, `/sx index 29076` reported two memberships, and the full 16-row Karazhan diagnostic reported four correct entries: Prince Malchezaar 3 and Nightbane 1. The extra two entries were independently confirmed as P2-list items 28766 (Prince) and 28606 (Nightbane).
+**State:** D2.4 passed its real-client gate and all owner remarks were accepted. The right column renders relevant instances as expandable sections; an expanded instance always shows its complete ordered boss list. Zero-count bosses are muted, needed bosses are gold with distinct-entry counts, and needed bosses expand into per-membership item rows with item icons, quality colors, slot/list metadata, standard hover tooltips, and standard modified-click handling. Unknown, crafted, quest, vendor, reputation, PvP, and other sources remain separate non-boss sections. Main-window refresh, list toggles, imports, item-cache events, and source-column size changes refresh the source view without a permanent update loop. Source, boss, and item rows fill the live right-column width instead of retaining the creation-time minimum width.
 
 ### Next Steps
 
-1. Create the local Git checkpoint for verified D2.3.
-2. Propose a focused D2.4 plan for the right-column raid/boss accordion, item rows, hover tooltips, and Shift-click.
-3. Do not begin D2.4 implementation until the owner approves that plan.
+1. Create the local Git checkpoint for verified D2.4.
+2. Propose a focused D2.5 plan for mockup hierarchy, proportions, spacing, colors, and overflow states.
+3. Do not begin D2.5 implementation until the owner approves that plan.
 
 ## Architectural Decisions
 
@@ -72,10 +72,10 @@
 - [x] D2.1 — Main Window. Real-client gate passed.
 - [x] D2.2 — Gear + Import UI. Real-client gate passed.
 - [x] D2.3 — Sources. Real-client source resolution and full Karazhan boss/count gate passed.
-- [ ] D2.4 — Boss UI.
+- [x] D2.4 — Boss UI. Real-client accordion, counts, item hover/Shift-click, list refresh, non-boss sections, and responsive width gate passed.
 - [ ] D2.5 — Visual pass.
 - [ ] D2.6 — Release candidate.
 
 ## Last Handoff
 
-D2.3 is complete and accepted in the real client. Source resolution, token indirection, full ordered boss lists, and distinct-entry counts matched the active lists exactly. The next phase is D2.4 Boss UI; propose its focused plan and wait for owner approval before changing the right column.
+D2.4 is complete and accepted in the real client. The full source accordion, boss counts, per-membership item rows, hover/Shift-click, list-toggle refresh, non-boss sections, and responsive row width worked without a reported Lua error. The next phase is D2.5 Visual Pass; propose its focused plan and wait for owner approval before changing the UI.

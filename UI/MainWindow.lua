@@ -209,6 +209,7 @@ function MainWindow.Refresh()
         frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), 0))
         frame.footerSummary:SetText(string.format(Sx.GetString("MAIN_SUMMARY"), 0))
         Sx.UI.GearView.Refresh(nil)
+        Sx.UI.BossView.Refresh(nil)
         return
     end
 
@@ -224,6 +225,7 @@ function MainWindow.Refresh()
 
     refreshListButtons(frame, profile, lists)
     Sx.UI.GearView.Refresh(profile)
+    Sx.UI.BossView.Refresh(profile)
     frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), #lists))
     frame.footerSummary:SetText(string.format(
         Sx.GetString("MAIN_SUMMARY"),
@@ -387,6 +389,7 @@ local function createMainWindow()
     frame.rightColumn = rightColumn
 
     Sx.UI.GearView.Create(leftColumn, centerColumn)
+    Sx.UI.BossView.Create(rightColumn)
 
     frame:SetScript("OnShow", MainWindow.Refresh)
     frame:Hide()

@@ -352,7 +352,7 @@ function Sx.Game.GetSpellDisplayInfo(spellID)
     }
 end
 
-function Sx.Game.ShowItemTooltip(owner, itemID)
+function Sx.Game.ShowItemTooltip(owner, itemID, anchor)
     itemID = Sx.Game.GetItemID(itemID)
     if not owner or not itemID or not GameTooltip then
         return nil
@@ -363,7 +363,7 @@ function Sx.Game.ShowItemTooltip(owner, itemID)
         return nil
     end
 
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
     local shown = pcall(GameTooltip.SetHyperlink, GameTooltip, itemLink)
     if not shown then
         return nil
@@ -534,6 +534,20 @@ function Sx.Game.GetItemLink(itemID)
     end
 
     return nil
+end
+
+function Sx.Game.HandleModifiedItemClick(itemLink)
+    if type(itemLink) ~= "string"
+        or itemLink == ""
+        or type(_G.HandleModifiedItemClick) ~= "function" then
+        return nil
+    end
+
+    local ok, handled = pcall(_G.HandleModifiedItemClick, itemLink)
+    if not ok then
+        return nil
+    end
+    return handled
 end
 
 function Sx.Game.RequestItemData(itemID)
