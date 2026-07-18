@@ -2,14 +2,14 @@
 
 ## Active Phase & Goal
 
-**Current phase:** P1.4 — Equipped Enhancement Validation (complete)
-**Current goal:** Preserve the verified 0.5.0 checkpoint and await the owner's next P1 direction.
+**Current phase:** P1.5 — Remaining Loot Sources (complete)
+**Current goal:** Preserve the verified 0.6.0 checkpoint and await the owner's next P1 direction.
 
-**State:** D2.6/MVP 0.1.0 through P1.4/0.5.0 are accepted. P1.4 parses `enchantID` and up to four gem itemIDs from the concrete equipped item link, compares them with imported recommendations, and renders installed, missing, or unknown state beside each expanded enhancement. Duplicate gems are checked by required occurrence count; non-equipped items remain unknown rather than being reported missing. The owner verified the behavior in the real client. `dist/SxUpgrades-0.5.0.zip` passed its exact 35-file manifest/path audit and has SHA-256 `80C0E6BF849BFB93C2BBC781A11EA55F5C88072057A4017AAA58D9454F2FEAB6`. A standalone Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0 through P1.5/0.6.0 are accepted. P1.5 calculates Loot Sources badges from memberships whose itemID is not available on the character, retains completed rows in expanded views, and keeps a completed boss expandable with a muted zero-count state. Completed item rows retain the green availability check while their other visuals are dimmed. Unknown pre-bank-scan items remain outstanding rather than being hidden. The owner verified the behavior in the real client. `dist/SxUpgrades-0.6.0.zip` passed its exact 35-file manifest/path audit and has SHA-256 `8730D224746E66C49E96D853FA6AD9516282E99E17913951999ECEC03856FC13`. A standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Preserve verified version 0.5.0 and its local checkpoint.
+1. Preserve verified version 0.6.0 and its local checkpoint.
 2. Do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
 
 ## Architectural Decisions
@@ -39,6 +39,7 @@
 - 2026-07-18 — Sixty's compact talent link omits the numeric rank of maxed talents. The adapter combines link tree placement with the exact total from exported talent ranks, treats a close result as Unknown, and stores only class/spec metadata rather than raw talent data.
 - 2026-07-18 — The owner reconfirmed that enhancement status circles must represent actual gems/enchants on the equipped item, then chose to keep that validation deferred. The current visual pass does not claim installed state.
 - 2026-07-18 — P1.4 exact enhancement state is evaluated only from a concrete equipped item link. The same item in bags or the bank still counts as available, but its enhancements remain unknown; an equipped copy may be reported missing only when the imported recommendation has a comparable `enchantID` or gem itemID.
+- 2026-07-18 — P1.5 Loot Sources counts each existing source membership as outstanding until its itemID is known to be available. A single owned itemID therefore completes all selected-list memberships for that item; completed memberships remain visible, and an unscanned bank never causes an item to be hidden as completed.
 
 ## Known Issues & Quirks
 

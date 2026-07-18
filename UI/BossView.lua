@@ -153,15 +153,39 @@ local function setContentHeight(area, height)
     end
 end
 
-local function getInstanceNeedCount(instanceKey, instance)
+local function getNeedCounts(need)
+    if type(need) ~= "table" then
+        return 0, 0
+    end
+
+    if type(need.memberships) ~= "table" then
+        local count = tonumber(need.count) or 0
+        return count, count
+    end
+
+    local remaining = 0
+    for _, membership in ipairs(need.memberships) do
+        local itemID = type(membership) == "table" and membership.itemID or nil
+        if not (Sx.Owned and Sx.Owned.IsOwned(itemID)) then
+            remaining = remaining + 1
+        end
+    end
+
+    return remaining, #need.memberships
+end
+
+local function getInstanceNeedCounts(instanceKey, instance)
+    local remaining = 0
     local total = 0
 
     for _, boss in ipairs(instance.bosses) do
         local need = Sx.Index.GetBossNeed(instanceKey, boss.key)
-        total = total + (need and need.count or 0)
+        local bossRemaining, bossTotal = getNeedCounts(need)
+        remaining = remaining + bossRemaining
+        total = total + bossTotal
     end
 
-    return total
+    return remaining, total
 end
 
 local function collectInstanceSections()
@@ -169,12 +193,13 @@ local function collectInstanceSections()
     local instances = Sx.Sources.GetInstances() or {}
 
     for _, record in ipairs(instances) do
-        local count = getInstanceNeedCount(record.key, record.data)
-        if count > 0 then
+        local count, totalCount = getInstanceNeedCounts(record.key, record.data)
+        if totalCount > 0 then
             sections[#sections + 1] = {
                 key = record.key,
                 instance = record.data,
                 count = count,
+                totalCount = totalCount,
             }
         end
     end
@@ -203,18 +228,21 @@ local function collectOtherSections()
 
         local needRecords = {}
         local total = 0
+        local totalCount = 0
         for signature, need in pairs(typeNeeds) do
             if type(need) == "table" and type(need.memberships) == "table" then
+                local remainingCount, needTotalCount = getNeedCounts(need)
                 needRecords[#needRecords + 1] = {
                     signature = signature,
                     source = need.source,
                     memberships = need.memberships,
                 }
-                total = total + (tonumber(need.count) or #need.memberships)
+                total = total + remainingCount
+                totalCount = totalCount + needTotalCount
             end
         end
 
-        if total == 0 then
+        if totalCount == 0 then
             return
         end
 
@@ -225,6 +253,7 @@ local function collectOtherSections()
             key = sourceType,
             label = getOtherSectionLabel(sourceType),
             count = total,
+            totalCount = totalCount,
             needs = needRecords,
         }
         consumedTypes[sourceType] = true
@@ -249,10 +278,16 @@ local function collectOtherSections()
 end
 
 local function setSectionVisual(row, hovered)
-    local border = hovered and Theme.colors.gold or Theme.colors.borderMuted
+    local needed = (row.needCount or 0) > 0
+    local background = needed and Theme.colors.row or Theme.colors.panelAlt
+    local border = needed and Theme.colors.border or Theme.colors.borderMuted
+    if hovered then
+        background = Theme.colors.rowHover
+        border = Theme.colors.gold
+    end
     Theme.SetBackdropColors(
         row,
-        hovered and Theme.colors.rowHover or Theme.colors.row,
+        background,
         border
     )
     Theme.SetBackdropColors(row.countBadge, Theme.colors.panelAlt, border)
@@ -325,14 +360,18 @@ local function refreshSectionRow(view, row, section, sectionKind, yOffset)
     row:SetPoint("TOPRIGHT", view.area.content, "TOPRIGHT", 0, -yOffset)
     row.sectionKey = section.key
     row.sectionKind = sectionKind
+    row.needCount = section.count or 0
     row.arrow:SetText(expanded and "-" or "+")
+    local color = row.needCount > 0 and Theme.colors.gold or Theme.colors.muted
+    row.arrow:SetTextColor(unpack(color))
     local fullLabel = sectionKind == "INSTANCE"
         and (Sx.Sources.GetLocalizedName(section.instance) or section.key)
         or section.label
     row.fullLabel = fullLabel
     row.label:SetText(fullLabel)
-    row.label:SetTextColor(unpack(Theme.colors.text))
+    row.label:SetTextColor(unpack(row.needCount > 0 and Theme.colors.text or Theme.colors.muted))
     row.count:SetText(tostring(section.count))
+    row.count:SetTextColor(unpack(color))
     setSectionVisual(row, false)
     row:Show()
 end
@@ -343,7 +382,7 @@ local function setBossRowVisual(row, hovered)
     local background = needed and Theme.colors.row or Theme.colors.panelAlt
     local border = needed and Theme.colors.border or Theme.colors.borderMuted
 
-    if hovered and needed then
+    if hovered and (row.targetCount or 0) > 0 then
         background = Theme.colors.rowHover
         border = Theme.colors.gold
     elseif expanded then
@@ -400,7 +439,7 @@ local function createBossRow(view, index)
         if mouseButton == "LeftButton" and Sx.UI.ListSelector then
             Sx.UI.ListSelector.Hide()
         end
-        if mouseButton ~= "LeftButton" or not self.bossStateKey or (self.needCount or 0) == 0 then
+        if mouseButton ~= "LeftButton" or not self.bossStateKey or (self.targetCount or 0) == 0 then
             return
         end
 
@@ -413,12 +452,12 @@ local function createBossRow(view, index)
 end
 
 local function refreshBossRow(view, row, instanceKey, boss, need, yOffset)
-    local needCount = need and need.count or 0
+    local needCount, targetCount = getNeedCounts(need)
     local stateKey = instanceKey .. "\031" .. boss.key
-    local expanded = needCount > 0 and view.expandedBosses[stateKey] == true
+    local expanded = targetCount > 0 and view.expandedBosses[stateKey] == true
     local color = needCount > 0 and Theme.colors.gold or Theme.colors.muted
 
-    if needCount == 0 then
+    if targetCount == 0 then
         view.expandedBosses[stateKey] = nil
     end
 
@@ -429,9 +468,10 @@ local function refreshBossRow(view, row, instanceKey, boss, need, yOffset)
     row.bossKey = boss.key
     row.bossStateKey = stateKey
     row.needCount = needCount
+    row.targetCount = targetCount
     row.isExpanded = expanded
     row.icon:SetVertexColor(color[1], color[2], color[3], needCount > 0 and 1 or 0.55)
-    row.expand:SetText(needCount > 0 and (expanded and "-" or "+") or "")
+    row.expand:SetText(targetCount > 0 and (expanded and "-" or "+") or "")
     row.expand:SetTextColor(unpack(color))
     row.fullLabel = Sx.Sources.GetLocalizedName(boss) or boss.key
     row.label:SetText(row.fullLabel)
@@ -465,10 +505,16 @@ local function getMembershipMeta(membership, source)
 end
 
 local function setItemRowVisual(row, hovered)
+    local background = row.isOwned and Theme.colors.panelAlt or Theme.colors.row
+    local border = Theme.colors.borderMuted
+    if hovered then
+        background = Theme.colors.rowHover
+        border = Theme.colors.gold
+    end
     Theme.SetBackdropColors(
         row,
-        hovered and Theme.colors.rowHover or Theme.colors.row,
-        hovered and Theme.colors.gold or Theme.colors.borderMuted
+        background,
+        border
     )
 end
 
@@ -585,10 +631,26 @@ local function refreshItemRow(view, row, membership, source, yOffset)
     row.itemID = itemID
     row.icon:SetTexture(icon)
     Widgets.RefreshOwnedStatus(row.ownedStatus, itemID)
-    row.marker:SetVertexColor(listColor[1] or 1, listColor[2] or 1, listColor[3] or 1, 1)
+    local isOwned = Sx.Owned and Sx.Owned.IsOwned(itemID) == true
+    row.isOwned = isOwned
+    row.marker:SetVertexColor(
+        listColor[1] or 1,
+        listColor[2] or 1,
+        listColor[3] or 1,
+        isOwned and 0.4 or 1
+    )
+    if row.icon.SetDesaturated then
+        row.icon:SetDesaturated(isOwned)
+    end
+    row.icon:SetAlpha(isOwned and 0.45 or 1)
     row.itemName:SetText(itemName)
-    row.itemName:SetTextColor(red, green, blue)
+    if isOwned then
+        row.itemName:SetTextColor(unpack(Theme.colors.muted))
+    else
+        row.itemName:SetTextColor(red, green, blue)
+    end
     row.meta:SetText(getMembershipMeta(membership, source))
+    row.meta:SetAlpha(isOwned and 0.55 or 1)
     setItemRowVisual(row, false)
     row:Show()
 end

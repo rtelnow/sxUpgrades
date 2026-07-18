@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 2026-07-18
+
+- Changed raid and boss badges to count only outstanding target memberships.
+- Kept completed bosses expandable with a muted zero-count state.
+- Kept acquired item rows visible while dimming them around the green check.
+- Kept pre-bank-scan items outstanding instead of hiding uncertain targets.
+
 ## 0.5.0 — 2026-07-18
 
 - Added exact gem and enchant validation for concrete equipped item links.
