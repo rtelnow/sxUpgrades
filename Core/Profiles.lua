@@ -143,6 +143,8 @@ local function createList(normalized, listId, previousList, colorIndex)
         importedAt = Sx.Game.GetTimestamp(),
         provider = normalized.provider,
         adapterVersion = normalized.adapterVersion,
+        targetClass = normalized.character and normalized.character.gameClass or nil,
+        specialization = normalized.specialization,
         entries = Sx.DB.Copy(normalized.entries),
     }
 end
@@ -239,4 +241,50 @@ function Sx.Profiles.SetListEnabled(listId, enabled)
     Sx.Profiles.currentProfileId = nextProfile.id
 
     return nextList, nil
+end
+
+function Sx.Profiles.SetListsEnabled(listIds, enabled)
+    if type(listIds) ~= "table" or (enabled ~= true and enabled ~= false) then
+        return nil, "INVALID_LIST_STATE"
+    end
+
+    local profile, errorCode = Sx.Profiles.GetActive()
+    if not profile then
+        return nil, errorCode
+    end
+
+    local nextProfile = Sx.DB.Copy(profile)
+    local seen = {}
+    local listCount = 0
+
+    for _, listId in ipairs(listIds) do
+        if type(listId) ~= "string" or seen[listId] then
+            return nil, "INVALID_LIST_STATE"
+        end
+        seen[listId] = true
+
+        local list = nextProfile.lists[listId]
+        if type(list) ~= "table" then
+            return nil, "LIST_NOT_FOUND"
+        end
+
+        list.enabled = enabled
+        listCount = listCount + 1
+    end
+
+    if listCount == 0 then
+        return nil, "INVALID_LIST_STATE"
+    end
+
+    local rebuilt
+    rebuilt, errorCode = rebuildRuntimeIndex(nextProfile)
+    if not rebuilt then
+        return nil, errorCode
+    end
+
+    local account = Sx.DB.GetAccount()
+    account.profiles[nextProfile.id] = nextProfile
+    Sx.Profiles.currentProfileId = nextProfile.id
+
+    return nextProfile, nil
 end

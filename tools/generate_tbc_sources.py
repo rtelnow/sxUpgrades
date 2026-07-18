@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Generate the normalized Sx Upgrades TBC source pack from AtlasLootClassic.
 
-The generator reads AtlasLoot's TBC source index and dungeon/raid tables. It
-does not copy AtlasLoot UI code and never guesses an item source: unresolved
-records are emitted as non-boss/unknown sources.
+The generator reads AtlasLoot's TBC source index, dungeon/raid tables, vendor
+collections, faction rewards, and explicitly named quest groups. It does not
+copy AtlasLoot UI code and never guesses an item source: unresolved records
+remain absent from the generated pack and are represented as unknown by the
+runtime index.
 """
 
 from __future__ import annotations
@@ -485,6 +487,125 @@ def source_signature(source: Dict[str, Any]) -> Tuple[Tuple[str, Any], ...]:
     return tuple(sorted(source.items()))
 
 
+def mask_lua_comments(text: str) -> str:
+    """Mask comments while preserving offsets used to slice the source text."""
+    result = list(text)
+    index = 0
+    quote: Optional[str] = None
+
+    while index < len(text):
+        char = text[index]
+        next_char = text[index + 1] if index + 1 < len(text) else ""
+
+        if quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = None
+            index += 1
+            continue
+
+        if char in ('"', "'"):
+            quote = char
+            index += 1
+            continue
+
+        if char == "-" and next_char == "-":
+            block_comment = text[index + 2 : index + 4] == "[["
+            end_marker = "]]" if block_comment else "\n"
+            end = text.find(end_marker, index + (4 if block_comment else 2))
+            if end < 0:
+                end = len(text)
+            else:
+                end += 2 if block_comment else 0
+            for position in range(index, end):
+                if result[position] not in ("\r", "\n"):
+                    result[position] = " "
+            index = end
+            continue
+
+        index += 1
+
+    return "".join(result)
+
+
+def iter_data_blocks(path: Path) -> Iterable[Tuple[str, str]]:
+    text = path.read_text(encoding="utf-8")
+    code = mask_lua_comments(text)
+    pattern = re.compile(r'data\["((?:\\.|[^"\\])*)"\]\s*=\s*\{')
+
+    for match in pattern.finditer(code):
+        brace_start = code.find("{", match.start())
+        block, _ = extract_balanced(text, brace_start)
+        yield parse_lua_string_literal(f'"{match.group(1)}"'), block
+
+
+def extract_catalog_item_ids(group: str) -> List[int]:
+    item_ids: List[int] = []
+    pattern = re.compile(r"^\s*\{\s*\d+\s*,\s*(\d+)(?=\s*[,}])", re.MULTILINE)
+    for match in pattern.finditer(mask_lua_comments(group)):
+        item_ids.append(int(match.group(1)))
+    return item_ids
+
+
+def is_quest_group(group: str) -> bool:
+    code = mask_lua_comments(group)
+    return bool(re.search(r'^\s*name\s*=\s*(?:AL|ALIL)\["Quest"\]', code, re.MULTILINE))
+
+
+def parse_catalog_sources(path: Path, catalog_type: str) -> Dict[int, List[Dict[str, Any]]]:
+    result: Dict[int, List[Dict[str, Any]]] = {}
+
+    for _, block in iter_data_blocks(path):
+        items_match = re.search(r"^\s*items\s*=\s*\{", mask_lua_comments(block), re.MULTILINE)
+        if not items_match:
+            continue
+        items_start = block.find("{", items_match.start())
+        items_block, _ = extract_balanced(block, items_start)
+
+        content_type = get_simple_assignment(mask_lua_comments(block), "ContentType")
+        top_level_type: Optional[str] = None
+        if catalog_type == "FACTIONS":
+            top_level_type = "REPUTATION"
+        elif catalog_type == "COLLECTIONS" and content_type == "VENDOR_CONTENT":
+            top_level_type = "VENDOR"
+
+        for raw_group in split_top_level(items_block[1:-1]):
+            group = clean_top_level_part(raw_group)
+            if not group.startswith("{"):
+                continue
+            source_type = "QUEST" if is_quest_group(group) else top_level_type
+            if not source_type:
+                continue
+            for item_id in extract_catalog_item_ids(group):
+                sources = result.setdefault(item_id, [])
+                source = {"type": source_type}
+                if source_signature(source) not in {source_signature(entry) for entry in sources}:
+                    sources.append(source)
+
+    return result
+
+
+def merge_item_sources(
+    base: Dict[int, List[Dict[str, Any]]],
+    *additional: Dict[int, List[Dict[str, Any]]],
+) -> Dict[int, List[Dict[str, Any]]]:
+    result = {item_id: [dict(source) for source in sources] for item_id, sources in base.items()}
+
+    for source_map in additional:
+        for item_id, sources in source_map.items():
+            merged = result.setdefault(item_id, [])
+            signatures = {source_signature(source) for source in merged}
+            for source in sources:
+                signature = source_signature(source)
+                if signature not in signatures:
+                    merged.append(dict(source))
+                    signatures.add(signature)
+
+    return result
+
+
 def normalize_source_record(
     record: Dict[Any, Any],
     atlas_ids: List[str],
@@ -616,7 +737,7 @@ def validate_license(toc_path: Path, license_path: Path) -> None:
 def render_header(source_name: str) -> List[str]:
     return [
         "-- Generated by tools/generate_tbc_sources.py. Do not edit by hand.",
-        f"-- Normalized from AtlasLootClassic {source_name}; see Data/TBC/README.md.",
+        f"-- Normalized from {source_name}; see Data/TBC/README.md.",
         "local _, Sx = ...",
         "",
         "Sx.SourceData = Sx.SourceData or {}",
@@ -624,16 +745,20 @@ def render_header(source_name: str) -> List[str]:
     ]
 
 
-def render_metadata(version: str, hashes: Dict[str, str]) -> str:
-    lines = render_header(version)
+def render_metadata(
+    source_name: str,
+    atlasloot_version: str,
+    hashes: Dict[str, str],
+) -> str:
+    lines = render_header(source_name)
     lines.extend(
         [
             "Sx.SourceData.metadata = {",
             f"    version = {PACK_VERSION},",
             '    license = "GPL-2.0",',
             '    spdx = "GPL-2.0-only",',
-            f"    provenance = {lua_string('AtlasLootClassic TBC ' + version)},",
-            f"    upstreamVersion = {lua_string(version)},",
+            f"    provenance = {lua_string(source_name)},",
+            f"    upstreamVersion = {lua_string(atlasloot_version)},",
             "    sourceHashes = {",
         ]
     )
@@ -725,6 +850,19 @@ def validate_pack(
         if expected not in actual:
             raise SourceGenerationError(f"Control source mismatch for item {item_id}: {sorted(actual)}")
 
+    type_controls = {
+        29172: "REPUTATION",
+        29370: "VENDOR",
+        29388: "VENDOR",
+        31760: "QUEST",
+    }
+    for item_id, expected_type in type_controls.items():
+        actual_types = {source.get("type") for source in by_item.get(item_id, [])}
+        if expected_type not in actual_types:
+            raise SourceGenerationError(
+                f"Control source type mismatch for item {item_id}: {sorted(actual_types)}"
+            )
+
 
 def write_or_check(path: Path, content: str, check: bool) -> None:
     normalized = content.replace("\r\n", "\n")
@@ -753,35 +891,66 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     data_path = addons / "AtlasLootClassic_DungeonsAndRaids" / "data-tbc.lua"
     data_toc = addons / "AtlasLootClassic_DungeonsAndRaids" / "AtlasLootClassic_DungeonsAndRaids_TBC.toc"
     source_toc = addons / "AtlasLootClassic_Data" / "AtlasLootClassic_Data_TBC.toc"
+    collections_path = addons / "AtlasLootClassic_Collections" / "data-tbc.lua"
+    collections_toc = addons / "AtlasLootClassic_Collections" / "AtlasLootClassic_Collections_TBC.toc"
+    factions_path = addons / "AtlasLootClassic_Factions" / "data-tbc.lua"
+    factions_toc = addons / "AtlasLootClassic_Factions" / "AtlasLootClassic_Factions_TBC.toc"
     ru_locale_path = addons / "AtlasLootClassic_DungeonsAndRaids" / "Locales" / "constants.ru.lua"
     license_path = addons / "AtlasLootClassic" / "LICENSE"
 
-    required = (source_path, data_path, data_toc, source_toc, ru_locale_path, license_path)
+    required = (
+        source_path,
+        data_path,
+        data_toc,
+        source_toc,
+        collections_path,
+        collections_toc,
+        factions_path,
+        factions_toc,
+        ru_locale_path,
+        license_path,
+    )
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
         raise SourceGenerationError("Required AtlasLoot files are missing:\n" + "\n".join(missing))
 
     version = read_version(data_toc)
-    if read_version(source_toc) != version:
-        raise SourceGenerationError("AtlasLoot source and raid data versions differ")
+    module_tocs = (source_toc, collections_toc, factions_toc)
+    if any(read_version(path) != version for path in module_tocs):
+        raise SourceGenerationError("AtlasLoot source module versions differ")
     validate_license(data_toc, license_path)
-    validate_license(source_toc, license_path)
+    for module_toc in module_tocs:
+        validate_license(module_toc, license_path)
 
     atlas_ids, item_data = read_source_data(source_path)
     ru_locale = parse_ru_locale(ru_locale_path)
     instances = parse_instances(data_path, atlas_ids, ru_locale)
-    by_item = normalize_item_sources(item_data, atlas_ids, instances)
+    boss_and_craft_sources = normalize_item_sources(item_data, atlas_ids, instances)
+    collection_sources = parse_catalog_sources(collections_path, "COLLECTIONS")
+    faction_sources = parse_catalog_sources(factions_path, "FACTIONS")
+    by_item = merge_item_sources(
+        boss_and_craft_sources,
+        collection_sources,
+        faction_sources,
+    )
     validate_pack(atlas_ids, instances, by_item)
 
     hashes = {
         "AtlasLootClassic_Data/source-tbc.lua": sha256(source_path),
+        "AtlasLootClassic_Collections/data-tbc.lua": sha256(collections_path),
         "AtlasLootClassic_DungeonsAndRaids/data-tbc.lua": sha256(data_path),
         "AtlasLootClassic_DungeonsAndRaids/Locales/constants.ru.lua": sha256(ru_locale_path),
+        "AtlasLootClassic_Factions/data-tbc.lua": sha256(factions_path),
     }
+    source_name = f"AtlasLootClassic TBC {version}"
     output_dir = args.output_root.resolve() / "Data" / "TBC"
-    write_or_check(output_dir / "Metadata.lua", render_metadata(version, hashes), args.check)
-    write_or_check(output_dir / "Instances.lua", render_instances(version, atlas_ids, instances), args.check)
-    write_or_check(output_dir / "Sources.lua", render_sources(version, by_item), args.check)
+    write_or_check(
+        output_dir / "Metadata.lua",
+        render_metadata(source_name, version, hashes),
+        args.check,
+    )
+    write_or_check(output_dir / "Instances.lua", render_instances(source_name, atlas_ids, instances), args.check)
+    write_or_check(output_dir / "Sources.lua", render_sources(source_name, by_item), args.check)
 
     license_output = output_dir / "COPYING-AtlasLoot-GPL-2.0.txt"
     if args.check:
@@ -793,7 +962,8 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     boss_count = sum(len(instance.bosses) for instance in instances.values())
     print(
         f"{'Checked' if args.check else 'Generated'} TBC source pack: "
-        f"{len(instances)} instances, {boss_count} bosses, {len(by_item)} items, AtlasLoot {version}."
+        f"{len(instances)} instances, {boss_count} bosses, {len(by_item)} items, "
+        f"AtlasLoot {version}."
     )
     return 0
 

@@ -128,6 +128,32 @@ local function collectGear(profile)
     return bySlot, uniqueItemCount
 end
 
+local function getScrollAreaWidth(scroll, column, measuredWidth)
+    local width = tonumber(measuredWidth) or 0
+    if width <= 0 then
+        width = scroll:GetWidth() or 0
+    end
+    if width <= 0 then
+        width = (column:GetWidth() or 0) - 16
+    end
+    if width <= 0 then
+        width = 140
+    end
+
+    return math.max(120, math.floor(width))
+end
+
+local function syncScrollAreaWidth(area, measuredWidth)
+    local width = getScrollAreaWidth(area.scroll, area.column, measuredWidth)
+    if area.width == width then
+        return false
+    end
+
+    area.width = width
+    area.content:SetWidth(width)
+    return true
+end
+
 local function createScrollArea(column)
     local scroll = CreateFrame("ScrollFrame", nil, column)
     scroll:SetPoint("TOPLEFT", 8, -(tonumber(column.contentTopInset) or 44))
@@ -135,10 +161,17 @@ local function createScrollArea(column)
     scroll:EnableMouseWheel(true)
 
     local content = CreateFrame("Frame", nil, scroll)
-    local width = math.max(120, math.floor((column:GetWidth() or 140) - 18))
+    local width = getScrollAreaWidth(scroll, column)
     content:SetWidth(width)
     content:SetHeight(1)
     scroll:SetScrollChild(content)
+
+    local area = {
+        column = column,
+        scroll = scroll,
+        content = content,
+        width = width,
+    }
 
     scroll:SetScript("OnMouseWheel", function(self, delta)
         local maximum = math.max(0, content:GetHeight() - self:GetHeight())
@@ -146,12 +179,23 @@ local function createScrollArea(column)
         nextOffset = math.max(0, math.min(maximum, nextOffset))
         self:SetVerticalScroll(nextOffset)
     end)
+    scroll:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
+    end)
 
-    return {
-        scroll = scroll,
-        content = content,
-        width = width,
-    }
+    scroll:SetScript("OnSizeChanged", function(_, measuredWidth)
+        if not syncScrollAreaWidth(area, measuredWidth) then
+            return
+        end
+
+        if GearView.view and not GearView.view.isRefreshing then
+            GearView.OnSizeChanged()
+        end
+    end)
+
+    return area
 end
 
 local function setContentHeight(area, height)
@@ -301,8 +345,112 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
     )
 end
 
-local function buildRecommendationDetails(group)
+local function getRecommendationSortName(detail)
+    local name = detail.importedName
+    if (type(name) ~= "string" or name == "") and detail.itemID then
+        name = Sx.Game.GetItemName(detail.itemID)
+    end
+    if (type(name) ~= "string" or name == "") and detail.spellID then
+        local spellInfo = Sx.Game.GetSpellDisplayInfo(detail.spellID)
+        name = spellInfo and spellInfo.name or nil
+    end
+
+    if type(name) ~= "string" or name == "" then
+        name = tostring(detail.fallbackID or detail.itemID or detail.spellID or 0)
+    end
+
+    return string.lower(name)
+end
+
+local function getRecommendationKey(detail)
+    if detail.kind == "GEM" then
+        if detail.itemID then
+            return "GEM:ITEM:" .. tostring(detail.itemID)
+        end
+    elseif detail.kind == "ENCHANT" then
+        if detail.enchantID then
+            return "ENCHANT:ENCHANT:" .. tostring(detail.enchantID)
+        elseif detail.itemID then
+            return "ENCHANT:ITEM:" .. tostring(detail.itemID)
+        elseif detail.spellID then
+            return "ENCHANT:SPELL:" .. tostring(detail.spellID)
+        end
+    end
+
+    return (detail.kind or "UNKNOWN")
+        .. ":NAME:"
+        .. string.lower(tostring(detail.importedName or detail.fallbackID or "?"))
+end
+
+local function addRecommendationOccurrence(groups, order, detail, membership)
+    local recommendationKey = getRecommendationKey(detail)
+    local recommendation = groups[recommendationKey]
+    if not recommendation then
+        recommendation = {
+            detail = detail,
+            plans = {},
+            planOrder = {},
+            maxCount = 0,
+        }
+        groups[recommendationKey] = recommendation
+        order[#order + 1] = recommendation
+    end
+
+    local entry = membership.entry or {}
+    local planKey = tostring(membership.listId or membership.listName or "?")
+        .. ":"
+        .. tostring(entry.entryId or "?")
+    local plan = recommendation.plans[planKey]
+    if not plan then
+        plan = {
+            count = 0,
+            listId = membership.listId,
+            listName = membership.listName,
+            color = membership.listColor,
+        }
+        recommendation.plans[planKey] = plan
+        recommendation.planOrder[#recommendation.planOrder + 1] = plan
+    end
+
+    plan.count = plan.count + 1
+    recommendation.maxCount = math.max(recommendation.maxCount, plan.count)
+end
+
+local function expandRecommendationGroups(groups)
     local details = {}
+
+    for _, recommendation in ipairs(groups) do
+        for occurrenceIndex = 1, recommendation.maxCount do
+            local source = recommendation.detail
+            local detail = {
+                kind = source.kind,
+                itemID = source.itemID,
+                spellID = source.spellID,
+                enchantID = source.enchantID,
+                importedName = source.importedName,
+                fallbackID = source.fallbackID,
+                listColors = {},
+            }
+            local seenLists = {}
+
+            for _, plan in ipairs(recommendation.planOrder) do
+                local listKey = plan.listId or plan.listName or "?"
+                if plan.count >= occurrenceIndex and not seenLists[listKey] then
+                    seenLists[listKey] = true
+                    detail.listColors[#detail.listColors + 1] = plan.color
+                end
+            end
+
+            details[#details + 1] = detail
+        end
+    end
+
+    return details
+end
+
+local function buildRecommendationDetails(group)
+    local recommendationGroups = {}
+    local recommendationOrder = {}
 
     for _, membership in ipairs(group.memberships) do
         local entry = membership.entry or {}
@@ -310,33 +458,50 @@ local function buildRecommendationDetails(group)
         if type(entry.gems) == "table" then
             for _, gem in ipairs(entry.gems) do
                 if type(gem) == "table" then
-                    details[#details + 1] = {
+                    addRecommendationOccurrence(recommendationGroups, recommendationOrder, {
                         kind = "GEM",
                         itemID = gem.itemID,
                         importedName = gem.importedName,
                         fallbackID = gem.itemID,
-                        listId = membership.listId,
-                        listName = membership.listName,
-                        color = membership.listColor,
-                    }
+                    }, membership)
                 end
             end
         end
 
         if type(entry.enchant) == "table" then
             local enchant = entry.enchant
-            details[#details + 1] = {
+            addRecommendationOccurrence(recommendationGroups, recommendationOrder, {
                 kind = "ENCHANT",
                 itemID = enchant.itemID,
                 spellID = enchant.spellID,
+                enchantID = enchant.enchantID,
                 importedName = enchant.importedName,
                 fallbackID = enchant.enchantID or enchant.spellID or enchant.itemID,
-                listId = membership.listId,
-                listName = membership.listName,
-                color = membership.listColor,
-            }
+            }, membership)
         end
     end
+
+    local details = expandRecommendationGroups(recommendationOrder)
+
+    local kindOrder = {
+        GEM = 1,
+        ENCHANT = 2,
+    }
+    table.sort(details, function(left, right)
+        local leftKind = kindOrder[left.kind] or 99
+        local rightKind = kindOrder[right.kind] or 99
+        if leftKind ~= rightKind then
+            return leftKind < rightKind
+        end
+
+        local leftName = getRecommendationSortName(left)
+        local rightName = getRecommendationSortName(right)
+        if leftName ~= rightName then
+            return leftName < rightName
+        end
+
+        return (left.fallbackID or 0) < (right.fallbackID or 0)
+    end)
 
     return details
 end
@@ -362,20 +527,15 @@ local function createEnhancementRow(row, index)
     detailRow:EnableMouse(true)
     Theme.ApplyBackdrop(detailRow, Theme.colors.panelAlt, Theme.colors.borderMuted)
 
-    local marker = Theme.CreateSolidTexture(detailRow, "ARTWORK", Theme.colors.muted)
-    marker:SetSize(10, 10)
-    marker:SetPoint("LEFT", 10, 0)
-    detailRow.marker = marker
-
     local icon = detailRow:CreateTexture(nil, "ARTWORK")
     icon:SetSize(34, 34)
-    icon:SetPoint("TOPLEFT", 28, -7)
+    icon:SetPoint("TOPLEFT", 10, -7)
     icon:SetTexture(DEFAULT_ITEM_ICON)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     detailRow.icon = icon
 
     local name = detailRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", 72, -6)
+    name:SetPoint("TOPLEFT", 54, -6)
     name:SetJustifyH("LEFT")
     if name.SetJustifyV then
         name:SetJustifyV("TOP")
@@ -385,15 +545,18 @@ local function createEnhancementRow(row, index)
     end
     detailRow.name = name
 
-    local listName = detailRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    listName:SetJustifyH("LEFT")
-    if listName.SetJustifyV then
-        listName:SetJustifyV("TOP")
+    local listLabel = detailRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    listLabel:SetTextColor(unpack(Theme.colors.muted))
+    listLabel:SetJustifyH("LEFT")
+    detailRow.listLabel = listLabel
+
+    detailRow.listMarkers = {}
+    for markerIndex = 1, MAX_LIST_MARKERS do
+        local marker = Theme.CreateSolidTexture(detailRow, "ARTWORK", Theme.colors.muted)
+        marker:SetSize(8, 8)
+        marker:Hide()
+        detailRow.listMarkers[markerIndex] = marker
     end
-    if listName.SetWordWrap then
-        listName:SetWordWrap(true)
-    end
-    detailRow.listName = listName
     detailRow.detailIndex = index
 
     detailRow:SetScript("OnEnter", function(self)
@@ -406,6 +569,11 @@ local function createEnhancementRow(row, index)
     end)
     detailRow:SetScript("OnHide", function(self)
         Sx.Game.HideItemTooltip(self)
+    end)
+    detailRow:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
     end)
 
     row.enhancementRows[index] = detailRow
@@ -455,7 +623,6 @@ local function getEnhancementDisplay(view, detail)
 end
 
 local function refreshEnhancementRow(view, detailRow, detail, yOffset)
-    local color = type(detail.color) == "table" and detail.color or Theme.colors.text
     local name
     local icon = DEFAULT_ITEM_ICON
 
@@ -468,9 +635,8 @@ local function refreshEnhancementRow(view, detailRow, detail, yOffset)
     detailRow:SetWidth(view.itemArea.width - 16)
     detailRow.itemID = detail.itemID
     detailRow.spellID = detail.spellID
-    detailRow.marker:SetVertexColor(color[1] or 1, color[2] or 1, color[3] or 1, 1)
     detailRow.icon:SetTexture(icon)
-    detailRow.name:SetWidth(view.itemArea.width - 100)
+    detailRow.name:SetWidth(view.itemArea.width - 82)
     detailRow.name:SetText(name)
     detailRow.name:SetTextColor(unpack(Theme.colors.text))
     detailRow:Show()
@@ -479,16 +645,23 @@ local function refreshEnhancementRow(view, detailRow, detail, yOffset)
     if detailRow.name.GetStringHeight then
         nameHeight = math.max(13, math.ceil(detailRow.name:GetStringHeight() or 13))
     end
-    detailRow.listName:ClearAllPoints()
-    detailRow.listName:SetPoint("TOPLEFT", 72, -(9 + nameHeight))
-    detailRow.listName:SetWidth(view.itemArea.width - 100)
-    detailRow.listName:SetText(detail.listName or detail.listId or "?")
-    detailRow.listName:SetTextColor(color[1] or 1, color[2] or 1, color[3] or 1)
-    local listHeight = 11
-    if detailRow.listName.GetStringHeight then
-        listHeight = math.max(11, math.ceil(detailRow.listName:GetStringHeight() or 11))
+
+    detailRow.listLabel:ClearAllPoints()
+    detailRow.listLabel:SetPoint("TOPLEFT", 54, -(10 + nameHeight))
+    detailRow.listLabel:SetText(Sx.GetString("MAIN_ENHANCEMENT_LISTS"))
+
+    for markerIndex, marker in ipairs(detailRow.listMarkers) do
+        local color = type(detail.listColors) == "table" and detail.listColors[markerIndex] or nil
+        if type(color) == "table" then
+            marker:ClearAllPoints()
+            marker:SetPoint("LEFT", detailRow.listLabel, "RIGHT", 6 + (markerIndex - 1) * 12, 0)
+            marker:SetVertexColor(color[1] or 1, color[2] or 1, color[3] or 1, 1)
+            marker:Show()
+        else
+            marker:Hide()
+        end
     end
-    local rowHeight = math.max(DETAIL_MIN_HEIGHT, 16 + nameHeight + listHeight)
+    local rowHeight = math.max(DETAIL_MIN_HEIGHT, 20 + nameHeight + 10)
 
     detailRow:SetHeight(rowHeight)
     Theme.SetBackdropColors(detailRow, Theme.colors.panelAlt, Theme.colors.borderMuted)
@@ -564,6 +737,9 @@ local function createItemRow(view, index)
         Sx.Game.HideItemTooltip(self)
     end)
     row:SetScript("OnMouseDown", function(self, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
         if mouseButton ~= "LeftButton" or not self.groupKey or not self.canExpand then
             return
         end
@@ -751,10 +927,27 @@ function GearView.Refresh(profile)
     end
 
     view.isRefreshing = true
+    syncScrollAreaWidth(view.slotArea)
+    syncScrollAreaWidth(view.itemArea)
     local bySlot, uniqueItemCount = collectGear(profile)
     view.bySlot = bySlot
+    view.uniqueItemCount = uniqueItemCount
     refreshSlotRows(view, bySlot, uniqueItemCount)
     refreshItemRows(view, bySlot)
+    view.isRefreshing = false
+end
+
+function GearView.OnSizeChanged()
+    local view = GearView.view
+    if not view or view.isRefreshing or type(view.bySlot) ~= "table" then
+        return
+    end
+
+    view.isRefreshing = true
+    syncScrollAreaWidth(view.slotArea)
+    syncScrollAreaWidth(view.itemArea)
+    refreshSlotRows(view, view.bySlot, view.uniqueItemCount or 0)
+    refreshItemRows(view, view.bySlot)
     view.isRefreshing = false
 end
 

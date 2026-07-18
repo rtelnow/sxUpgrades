@@ -2,16 +2,15 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.6 — Release Candidate (planning)
-**Current goal:** Propose the focused D2.6 smoke-test and packaging plan and wait for owner approval before implementation.
+**Current phase:** D2.6 — Release Candidate (complete)
+**Current goal:** Preserve the verified 0.1.0 checkpoint and await the owner's next release or P1 direction.
 
-**State:** D2.5 passed its iterative real-client visual gate and the owner requested that work continue. The left slot navigation follows the mockup hierarchy without a redundant column heading, uses the first desired item's icon, and derives row/icon size from the live column height so all 15 slots evenly fill a normal window and remain scrollable at the minimum height. Profile/phase boxes and raid/boss rows expose full text on hover; flexible empty states and narrower list tabs remain inside their controls. Raid/boss counts use bordered badges, the main title has stronger hierarchy, and the footer summary uses a compact status panel without implying fake owned-state progress. Domain, import, index, source, and item-tooltip behavior are unchanged.
+**State:** D2.6 and MVP 0.1.0 are complete. All four owner-requested post-visual refinements and the final T01–T14 real-client matrix passed, including the 30-minute normal-play smoke with no reported error, duplicate Sx lines, or noticeable hover delay. The final archive is `dist/SxUpgrades-0.1.0.zip` with SHA-256 `15F288195B5B8C4B387587F2E6DB2953D28565162360AD8780132129256B9ED8`. Its 31 entries exactly match the TOC runtime plus explicit notice files; paths, per-entry hashes, version, Interface, licenses, provenance, dev-file exclusion, and Questie exclusion passed local audit. The 25 installed runtime files match the release workspace by SHA-256. A verified local release checkpoint named `release: complete Sx Upgrades 0.1.0` exists. At the owner's direction, Questie/QuestieDB integration remains cancelled completely. Exact equipped gem/enchant validation and its empty/checked circle remain deferred. A Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Create the local Git checkpoint for verified D2.5.
-2. Propose a focused D2.6 plan for the release audit, T01–T13 smoke matrix, clean runtime packaging, licenses, and version metadata.
-3. Do not begin D2.6 implementation until the owner approves that plan.
+1. Do not push or publish without an explicit owner request.
+2. Start post-MVP/P1 work only after the owner selects the next feature.
 
 ## Architectural Decisions
 
@@ -22,6 +21,7 @@
 - 2026-07-17 — Store profiles/lists in local SavedVariables and apply imports with copy-then-swap semantics.
 - 2026-07-17 — Build in-memory `itemID → memberships` and boss-needs indexes; tooltip rendering never scans all lists.
 - 2026-07-17 — Use a versioned, normalized, locally bundled TBC source pack with provenance and compatible licensing.
+- 2026-07-18 — Keep the source pack AtlasLoot-only. The owner cancelled Questie/QuestieDB integration after its separate GPLv3 repository was found; unresolved items remain under `Source not found` rather than being guessed.
 - 2026-07-17 — Use pure Lua dynamic Frames for the main window; no AceGUI and no XML solely for structure in MVP.
 - 2026-07-17 — Treat imported gems/enchants as recommendations in 0.1; exact installed-state validation is deferred.
 - 2026-07-17 — Codex is the active coding assistant. `AGENTS.md` is its primary persistent instruction file; no unrelated Claude/Cursor/Gemini configuration was generated.
@@ -29,6 +29,13 @@
 - 2026-07-17 — Whenever the owner must open or copy a local file for a test, provide a direct clickable link to that exact file in the same instruction. Never refer to a fixture only by a descriptive name.
 - 2026-07-17 — After installing every build that needs owner verification, show a native Windows notification titled `Sx Upgrades` with the text `Готово для теста`, then provide test steps and clickable file links in chat. This does not authorize any automated interaction with WoW.
 - 2026-07-17 — After the owner provides the final D1.5 tooltip screenshot, perform one approved tooltip-layout refinement: place gem recommendations adjacent to the item's socket lines and the enchant recommendation immediately after the item's special-effect/stat block. Do not implement this before the screenshot; preserve compatibility with other tooltip addons.
+- 2026-07-18 — The owner approved a standalone P1 minimap-button icon asset before the D2.6 release audit. The transparent design source is `design/sx-upgrades-minimap-icon.png`; the runtime-ready 64×64 RGBA texture is `Media/MinimapIcon.tga`. No minimap-button code is integrated yet, and the asset still requires a real-client visual check when that P1 feature is implemented.
+- 2026-07-18 — The owner explicitly approved GPL-2.0-only for the complete Sx Upgrades distribution so the AtlasLootClassic-derived source pack remains license-compatible. The release includes the top-level notice, full GPL v2 text, MIT notice for `rxi/json.lua`, and source-pack provenance.
+- 2026-07-18 — Release packages are produced by `tools/package_release.ps1` from the TOC manifest plus explicit notice files. ZIP entries use portable forward-slash paths under one `SxUpgrades` root and exclude development-only artifacts.
+- 2026-07-18 — The owner superseded the old phase-control UI requirement: phase metadata remains normalized and stored, but is no longer displayed in the main-window header. The remaining requested refinements must be implemented and tested one at a time.
+- 2026-07-18 — Imported-list specialization is derived from the talent tree with the greatest allocated-point total. Names and stat-weight profile labels are not authoritative specialization signals; missing talent data produces an explicit Unknown specialization.
+- 2026-07-18 — Sixty's compact talent link omits the numeric rank of maxed talents. The adapter combines link tree placement with the exact total from exported talent ranks, treats a close result as Unknown, and stores only class/spec metadata rather than raw talent data.
+- 2026-07-18 — The owner reconfirmed that enhancement status circles must represent actual gems/enchants on the equipped item, then chose to keep that validation deferred. The current visual pass does not claim installed state.
 
 ## Known Issues & Quirks
 
@@ -53,7 +60,7 @@
 - Inline gem/enchant labels must append a concise English effect summary in parentheses, derived from the item's own game tooltip when available (for example `+6 SP, +6 STA` or `-10% Stun Duration`).
 - The first real export revealed that Sixty Upgrades represents many crafted enchants with `spellId` instead of `itemId`. Preserve this optional field and scan the spell tooltip so those enchant effects can also receive compact summaries.
 - D1.5 final inline-layout/effect-summary gate passed in the real client; the owner accepted the result.
-- The generated AtlasLoot-derived source pack now includes pinned provenance, hashes, a GPL-2.0-only notice, and the full upstream GPL v2 text. Before public release, confirm that the overall Sx Upgrades distribution license is GPL-compatible; changing the project's top-level license requires an explicit owner decision.
+- The generated AtlasLoot-derived source pack includes pinned provenance, hashes, a GPL-2.0-only notice, and the full upstream GPL v2 text. The owner approved the matching top-level GPL-2.0-only license on 2026-07-18.
 - Public release should not imply official Sixty Upgrades partnership; request permission for compatibility wording before publishing.
 - The two-day estimate is high risk. P1 features and decorative polish must not displace the four P0 flows.
 
@@ -74,8 +81,8 @@
 - [x] D2.3 — Sources. Real-client source resolution and full Karazhan boss/count gate passed.
 - [x] D2.4 — Boss UI. Real-client accordion, counts, item hover/Shift-click, list refresh, non-boss sections, and responsive width gate passed.
 - [x] D2.5 — Visual pass. Real-client hierarchy, overflow, long-text, count-badge, and adaptive left-panel gate passed.
-- [ ] D2.6 — Release candidate.
+- [x] D2.6 — Release candidate. T01–T14 and archive audit passed.
 
 ## Last Handoff
 
-D2.5 is complete and accepted in the real client. The mockup hierarchy, item icons, adaptive left-panel rows, source count badges, full-text hover behavior, flexible empty states, and compact footer passed the owner's iterative review without a reported Lua error. The next phase is D2.6 Release Candidate; propose its focused audit, smoke-test, and packaging plan and wait for owner approval.
+MVP 0.1.0 is complete and accepted in the real client. T01–T14 passed, the AtlasLoot-only ZIP is audited with SHA-256 `15F288195B5B8C4B387587F2E6DB2953D28565162360AD8780132129256B9ED8`, and the installed runtime matches it. Local generator, manifest, Lua compatibility, locale parity, provenance, archive content, and installed-file hash checks passed; a Lua interpreter remains unavailable. The verified local release checkpoint exists; await an explicit push/publish or P1 direction.

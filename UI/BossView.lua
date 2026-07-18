@@ -33,13 +33,13 @@ local SLOT_LOCALE_KEYS = {
 }
 
 local OTHER_TYPE_ORDER = {
-    "UNKNOWN",
     "CRAFT",
     "QUEST",
     "VENDOR",
     "REPUTATION",
     "PVP",
     "OTHER",
+    "UNKNOWN",
 }
 
 local OTHER_TYPE_LOCALE_KEYS = {
@@ -101,6 +101,11 @@ local function createScrollArea(column)
     scroll:SetPoint("TOPLEFT", 8, -44)
     scroll:SetPoint("BOTTOMRIGHT", -8, 8)
     scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
+    end)
 
     local content = CreateFrame("Frame", nil, scroll)
     local width = getScrollAreaWidth(scroll, column)
@@ -291,6 +296,9 @@ local function createSectionRow(view, index)
         Widgets.HideTextTooltip()
     end)
     row:SetScript("OnMouseDown", function(self, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
         if mouseButton ~= "LeftButton" or not self.sectionKey then
             return
         end
@@ -389,6 +397,9 @@ local function createBossRow(view, index)
         Widgets.HideTextTooltip()
     end)
     row:SetScript("OnMouseDown", function(self, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
         if mouseButton ~= "LeftButton" or not self.bossStateKey or (self.needCount or 0) == 0 then
             return
         end
@@ -516,6 +527,9 @@ local function createItemRow(view, index)
         Sx.Game.HideItemTooltip(self)
     end)
     row:SetScript("OnMouseDown", function(self, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
         if mouseButton ~= "LeftButton" or not self.itemID then
             return
         end

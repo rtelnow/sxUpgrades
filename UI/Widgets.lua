@@ -115,6 +115,11 @@ function Widgets.CreateButton(parent, width, height, text)
         Widgets.HideTextTooltip()
     end)
     button:SetScript("OnMouseDown", function(self, mouseButton)
+        if mouseButton == "LeftButton"
+            and not self.sxKeepListSelectorOpen
+            and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
         if mouseButton == "LeftButton" and self.sxEnabled and self.sxAction then
             self.sxAction(self)
         end
@@ -161,6 +166,11 @@ function Widgets.CreateLabelBox(parent, width, labelText)
     end)
     box:SetScript("OnLeave", function()
         Widgets.HideTextTooltip()
+    end)
+    box:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton == "LeftButton" and Sx.UI.ListSelector then
+            Sx.UI.ListSelector.Hide()
+        end
     end)
 
     return box

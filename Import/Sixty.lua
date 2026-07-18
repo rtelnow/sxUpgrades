@@ -1,7 +1,20 @@
 local _, Sx = ...
 
-local ADAPTER_VERSION = 1
+local ADAPTER_VERSION = 2
 local MAX_STORED_WARNINGS = 50
+local MIN_SPECIALIZATION_MARGIN = 2
+
+local CLASS_SPECIALIZATIONS = {
+    DRUID = { "BALANCE", "FERAL_COMBAT", "RESTORATION" },
+    HUNTER = { "BEAST_MASTERY", "MARKSMANSHIP", "SURVIVAL" },
+    MAGE = { "ARCANE", "FIRE", "FROST" },
+    PALADIN = { "HOLY", "PROTECTION", "RETRIBUTION" },
+    PRIEST = { "DISCIPLINE", "HOLY", "SHADOW" },
+    ROGUE = { "ASSASSINATION", "COMBAT", "SUBTLETY" },
+    SHAMAN = { "ELEMENTAL", "ENHANCEMENT", "RESTORATION" },
+    WARLOCK = { "AFFLICTION", "DEMONOLOGY", "DESTRUCTION" },
+    WARRIOR = { "ARMS", "FURY", "PROTECTION" },
+}
 
 Sx.Import = Sx.Import or {}
 Sx.Import.Sixty = Sx.Import.Sixty or {}
@@ -105,6 +118,139 @@ local function normalizeCharacter(value)
     }
 end
 
+local function getTalentRankTotal(value)
+    local talents = Validate.GetArrayValues(value)
+    if not talents or #talents == 0 then
+        return nil
+    end
+
+    local total = 0
+    for _, talent in ipairs(talents) do
+        if type(talent) ~= "table" then
+            return nil
+        end
+
+        local rank = Validate.NormalizePositiveInteger(talent.rank)
+        if not rank or rank > 5 then
+            return nil
+        end
+        total = total + rank
+    end
+
+    return total > 0 and total or nil
+end
+
+local function getTalentCode(document, gameClass)
+    if type(document.links) ~= "table" or type(gameClass) ~= "string" then
+        return nil
+    end
+
+    local talentURL = Validate.NormalizeName(document.links.talents)
+    if not talentURL then
+        return nil
+    end
+
+    local classSlug, code = talentURL:match("/talents/([^/]+)/([^/?#]+)")
+    if not classSlug or not code or string.upper(classSlug) ~= gameClass then
+        return nil
+    end
+
+    return code
+end
+
+local function estimateTalentTreePoints(code, totalRanks)
+    local knownPoints = { 0, 0, 0 }
+    local fullRankTalents = { 0, 0, 0 }
+    local activeTree
+    local lastWasSingleRank = false
+
+    for index = 1, string.len(code) do
+        local character = string.sub(code, index, index)
+        local number = tonumber(character)
+
+        if number and ((number >= 0 and number <= 2) or (number >= 6 and number <= 8)) then
+            activeTree = number <= 2 and (number + 1) or (number - 5)
+            lastWasSingleRank = false
+        elseif number and number >= 3 and number <= 5 then
+            if not activeTree or not lastWasSingleRank then
+                return nil
+            end
+            knownPoints[activeTree] = knownPoints[activeTree] + number - 1
+            lastWasSingleRank = false
+        elseif character:match("^[A-Za-z]$") then
+            if not activeTree then
+                return nil
+            end
+
+            if character == string.upper(character) then
+                fullRankTalents[activeTree] = fullRankTalents[activeTree] + 1
+                lastWasSingleRank = false
+            else
+                knownPoints[activeTree] = knownPoints[activeTree] + 1
+                lastWasSingleRank = true
+            end
+        else
+            return nil
+        end
+    end
+
+    local knownTotal = knownPoints[1] + knownPoints[2] + knownPoints[3]
+    local fullRankTotal = fullRankTalents[1] + fullRankTalents[2] + fullRankTalents[3]
+    local remainingRanks = totalRanks - knownTotal
+    if remainingRanks < fullRankTotal or remainingRanks > fullRankTotal * 5 then
+        return nil
+    end
+
+    local scores = { knownPoints[1], knownPoints[2], knownPoints[3] }
+    if fullRankTotal > 0 then
+        -- The compact link omits exact max ranks for uppercase talent tokens.
+        -- Preserve the exported point total and leave close hybrid builds unknown.
+        for treeIndex = 1, 3 do
+            scores[treeIndex] = scores[treeIndex]
+                + remainingRanks * fullRankTalents[treeIndex] / fullRankTotal
+        end
+    elseif remainingRanks ~= 0 then
+        return nil
+    end
+
+    return scores
+end
+
+function Sixty.InferSpecialization(document, gameClass)
+    local specializations = CLASS_SPECIALIZATIONS[gameClass]
+    if type(document) ~= "table" or not specializations then
+        return nil
+    end
+
+    local totalRanks = getTalentRankTotal(document.talents)
+    local talentCode = getTalentCode(document, gameClass)
+    if not totalRanks or not talentCode then
+        return nil
+    end
+
+    local scores = estimateTalentTreePoints(talentCode, totalRanks)
+    if not scores then
+        return nil
+    end
+
+    local bestIndex = 1
+    local secondScore = -1
+    for treeIndex = 2, 3 do
+        if scores[treeIndex] > scores[bestIndex] then
+            secondScore = scores[bestIndex]
+            bestIndex = treeIndex
+        else
+            secondScore = math.max(secondScore, scores[treeIndex])
+        end
+    end
+
+    if scores[bestIndex] <= 0 or scores[bestIndex] - secondScore < MIN_SPECIALIZATION_MARGIN then
+        return nil
+    end
+
+    return specializations[bestIndex]
+end
+
 local function normalizeItem(value, itemIndex, slotCounts, preview)
     if type(value) ~= "table" then
         addWarning(preview, "INVALID_ITEM", itemIndex)
@@ -192,10 +338,14 @@ function Sixty.Normalize(document, profile)
     }
 
     local character = normalizeCharacter(document.character)
+    local specialization
     if character and character.gameClass and profile and profile.class then
         if character.gameClass ~= string.upper(profile.class) then
             addWarning(preview, "PROFILE_MISMATCH")
         end
+    end
+    if character and character.gameClass then
+        specialization = Sixty.InferSpecialization(document, character.gameClass)
     end
 
     local entries = {}
@@ -220,6 +370,7 @@ function Sixty.Normalize(document, profile)
         name = Validate.NormalizeName(document.name, "Imported Set"),
         phase = Validate.NormalizeOptionalInteger(document.phase),
         character = character,
+        specialization = specialization,
         entries = entries,
         preview = preview,
     }, nil

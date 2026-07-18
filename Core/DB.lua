@@ -166,7 +166,7 @@ local function validateCharacterDB(database)
         end
     end
 
-    for _, key in ipairs({ "x", "y", "scale" }) do
+    for _, key in ipairs({ "x", "y", "scale", "width", "height" }) do
         valid, errorCode = validateOptionalType(database.ui, key, "number")
         if not valid then
             return nil, errorCode
@@ -283,6 +283,28 @@ function Sx.DB.SetWindowPosition(point, relativePoint, x, y)
     nextCharacter.ui.relativePoint = relativePoint
     nextCharacter.ui.x = x
     nextCharacter.ui.y = y
+
+    SxUpgradesCharDB = nextCharacter
+    Sx.DB.character = nextCharacter
+
+    return true, nil
+end
+
+function Sx.DB.SetWindowSize(width, height)
+    if type(width) ~= "number"
+        or type(height) ~= "number"
+        or width <= 0
+        or height <= 0 then
+        return nil, "INVALID_DB_FIELD"
+    end
+
+    if not Sx.DB.IsReady() then
+        return nil, "DB_NOT_READY"
+    end
+
+    local nextCharacter = copyValue(Sx.DB.GetCharacter())
+    nextCharacter.ui.width = width
+    nextCharacter.ui.height = height
 
     SxUpgradesCharDB = nextCharacter
     Sx.DB.character = nextCharacter
