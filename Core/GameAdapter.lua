@@ -245,6 +245,27 @@ function Sx.Game.GetTimestamp()
     return 0
 end
 
+function Sx.Game.GetCursorPositionForFrame(frame)
+    if type(_G.GetCursorPosition) ~= "function" then
+        return nil, nil
+    end
+
+    local ok, cursorX, cursorY = pcall(_G.GetCursorPosition)
+    if not ok or type(cursorX) ~= "number" or type(cursorY) ~= "number" then
+        return nil, nil
+    end
+
+    local scale = 1
+    if frame and type(frame.GetEffectiveScale) == "function" then
+        local scaleOk, effectiveScale = pcall(frame.GetEffectiveScale, frame)
+        if scaleOk and type(effectiveScale) == "number" and effectiveScale > 0 then
+            scale = effectiveScale
+        end
+    end
+
+    return cursorX / scale, cursorY / scale
+end
+
 function Sx.Game.GetTooltipItem(tooltip)
     if not tooltip or type(tooltip.GetItem) ~= "function" then
         return nil, nil

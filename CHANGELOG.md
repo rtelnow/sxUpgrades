@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — 2026-07-18
+
+- Added a native minimap button using the standalone Sx Upgrades icon.
+- Added left-click main-window toggle and drag positioning around the minimap.
+- Added per-character minimap-button position persistence without changing the
+  SavedVariables schema.
+- Added localized minimap-button instructions and non-blocking initialization.
+
 ## 0.1.0 — 2026-07-18
 
 - Added official Sixty Upgrades JSON copy/paste import with preview and atomic

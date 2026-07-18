@@ -304,6 +304,13 @@ function Sx.Events.PLAYER_LOGIN()
         return
     end
 
+    local minimapCallOk, minimapReady, minimapError = pcall(Sx.UI.MinimapButton.Initialize)
+    if not minimapCallOk or not minimapReady then
+        local reason = minimapCallOk and Sx.GetString(minimapError or "MINIMAP_BUTTON_FAILED")
+            or Sx.GetString("MINIMAP_BUTTON_FAILED")
+        Sx.Print(string.format(Sx.GetString("MINIMAP_BUTTON_UNAVAILABLE"), reason))
+    end
+
     Sx.isReady = true
 end
 

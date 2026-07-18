@@ -1,7 +1,7 @@
 ## Interface: 20506
 ## Title: Sx Upgrades
 ## Notes: Import Sixty Upgrades gear plans and show them in item tooltips
-## Version: 0.1.0
+## Version: 0.2.0
 ## Author: Roman
 ## SavedVariables: SxUpgradesDB
 ## SavedVariablesPerCharacter: SxUpgradesCharDB
@@ -29,4 +29,5 @@ UI\GearView.lua
 UI\BossView.lua
 UI\ImportDialog.lua
 UI\MainWindow.lua
+UI\MinimapButton.lua
 Core\Events.lua

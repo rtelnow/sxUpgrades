@@ -1,7 +1,7 @@
 # Sx Upgrades
 
 Sx Upgrades is a free in-game gear-planning addon for World of Warcraft: The
-Burning Crusade Classic Anniversary. Version 0.1.0 targets client 2.5.6 with
+Burning Crusade Classic Anniversary. Version 0.2.0 targets client 2.5.6 with
 `## Interface: 20506`.
 
 ## Features
@@ -12,6 +12,7 @@ Burning Crusade Classic Anniversary. Version 0.1.0 targets client 2.5.6 with
 - Browse desired gear by slot and expand imported enhancement recommendations.
 - Group required drops by raid, boss, and truthful non-boss source type.
 - Hover item rows for standard tooltips and Shift-click links into chat.
+- Open or close the main window from a draggable, per-character minimap button.
 
 ## Installation
 
@@ -43,7 +44,7 @@ The **Settings** button toggles Sx markings in item tooltips. Useful commands:
 
 ## MVP limitations
 
-- TBC Anniversary is the only supported game version in 0.1.0.
+- TBC Anniversary is the only supported game version in 0.2.0.
 - Gems and enchants are recommendations; the addon does not claim that a
   generic item link is missing an enhancement.
 - Owned-item and BiS progress tracking are not included.

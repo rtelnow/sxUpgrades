@@ -4,7 +4,7 @@ local SCHEMA_VERSION = 1
 
 local ACCOUNT_DEFAULTS = {
     schemaVersion = SCHEMA_VERSION,
-    addonVersion = "0.1.0",
+    addonVersion = "0.2.0",
     settings = {
         tooltipEnabled = true,
         showEnhancementRecommendations = true,
@@ -24,6 +24,7 @@ local CHARACTER_DEFAULTS = {
         x = 0,
         y = 0,
         scale = 1.0,
+        minimapAngle = 225,
         selectedInstance = "KARAZHAN",
     },
 }
@@ -166,7 +167,7 @@ local function validateCharacterDB(database)
         end
     end
 
-    for _, key in ipairs({ "x", "y", "scale", "width", "height" }) do
+    for _, key in ipairs({ "x", "y", "scale", "width", "height", "minimapAngle" }) do
         valid, errorCode = validateOptionalType(database.ui, key, "number")
         if not valid then
             return nil, errorCode
@@ -305,6 +306,27 @@ function Sx.DB.SetWindowSize(width, height)
     local nextCharacter = copyValue(Sx.DB.GetCharacter())
     nextCharacter.ui.width = width
     nextCharacter.ui.height = height
+
+    SxUpgradesCharDB = nextCharacter
+    Sx.DB.character = nextCharacter
+
+    return true, nil
+end
+
+function Sx.DB.SetMinimapAngle(angle)
+    if type(angle) ~= "number"
+        or angle ~= angle
+        or angle == math.huge
+        or angle == -math.huge then
+        return nil, "INVALID_DB_FIELD"
+    end
+
+    if not Sx.DB.IsReady() then
+        return nil, "DB_NOT_READY"
+    end
+
+    local nextCharacter = copyValue(Sx.DB.GetCharacter())
+    nextCharacter.ui.minimapAngle = angle % 360
 
     SxUpgradesCharDB = nextCharacter
     Sx.DB.character = nextCharacter

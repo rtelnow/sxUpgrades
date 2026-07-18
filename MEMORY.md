@@ -2,15 +2,15 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.6 — Release Candidate (complete)
-**Current goal:** Preserve the verified 0.1.0 checkpoint and await the owner's next release or P1 direction.
+**Current phase:** P1.1 — Minimap Button (complete)
+**Current goal:** Preserve the verified 0.2.0 checkpoint and await the owner's next P1 direction.
 
-**State:** D2.6 and MVP 0.1.0 are complete. All four owner-requested post-visual refinements and the final T01–T14 real-client matrix passed, including the 30-minute normal-play smoke with no reported error, duplicate Sx lines, or noticeable hover delay. The final archive is `dist/SxUpgrades-0.1.0.zip` with SHA-256 `15F288195B5B8C4B387587F2E6DB2953D28565162360AD8780132129256B9ED8`. Its 31 entries exactly match the TOC runtime plus explicit notice files; paths, per-entry hashes, version, Interface, licenses, provenance, dev-file exclusion, and Questie exclusion passed local audit. The 25 installed runtime files match the release workspace by SHA-256. A verified local release checkpoint named `release: complete Sx Upgrades 0.1.0` exists. At the owner's direction, Questie/QuestieDB integration remains cancelled completely. Exact equipped gem/enchant validation and its empty/checked circle remain deferred. A Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0 remains accepted, and P1.1 passed its real-client gate. The owner confirmed that the minimap button, main-window toggle, drag behavior, and persistence work. Version 0.2.0 records the native button using `Media/MinimapIcon.tga`; its angle is stored per character through the existing schema-1 UI state, and optional initialization cannot block the accepted P0 flows. The owner approved adding the non-TOC texture to the protected release packager. TOC existence/uniqueness, locale parity, Lua 5.1 banned-pattern, initialization-order, DB copy-then-swap, exact archive manifest/content hashes, and installed-file hashes passed locally. `dist/SxUpgrades-0.2.0.zip` contains 33 expected files and has SHA-256 `04ABB35EEE46FF61CD99A13A3DFB6C08BF2CD8C650F3909F879E84930B919332`. The 27 installed runtime/asset files match the workspace. Exact equipped gem/enchant validation remains deferred, and a standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Do not push or publish without an explicit owner request.
-2. Start post-MVP/P1 work only after the owner selects the next feature.
+1. Create the verified local P1.1 checkpoint.
+2. Preserve 0.2.0 and do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
 
 ## Architectural Decisions
 
@@ -29,7 +29,7 @@
 - 2026-07-17 — Whenever the owner must open or copy a local file for a test, provide a direct clickable link to that exact file in the same instruction. Never refer to a fixture only by a descriptive name.
 - 2026-07-17 — After installing every build that needs owner verification, show a native Windows notification titled `Sx Upgrades` with the text `Готово для теста`, then provide test steps and clickable file links in chat. This does not authorize any automated interaction with WoW.
 - 2026-07-17 — After the owner provides the final D1.5 tooltip screenshot, perform one approved tooltip-layout refinement: place gem recommendations adjacent to the item's socket lines and the enchant recommendation immediately after the item's special-effect/stat block. Do not implement this before the screenshot; preserve compatibility with other tooltip addons.
-- 2026-07-18 — The owner approved a standalone P1 minimap-button icon asset before the D2.6 release audit. The transparent design source is `design/sx-upgrades-minimap-icon.png`; the runtime-ready 64×64 RGBA texture is `Media/MinimapIcon.tga`. No minimap-button code is integrated yet, and the asset still requires a real-client visual check when that P1 feature is implemented.
+- 2026-07-18 — P1.1 uses a standalone native minimap button with the approved `Media/MinimapIcon.tga`; no Ace3 or LibDBIcon dependency. Left-click toggles MainWindow, dragging attaches a temporary OnUpdate only for the drag duration, and the normalized angle is stored per character without a schema bump. The feature still requires its real-client gate.
 - 2026-07-18 — The owner explicitly approved GPL-2.0-only for the complete Sx Upgrades distribution so the AtlasLootClassic-derived source pack remains license-compatible. The release includes the top-level notice, full GPL v2 text, MIT notice for `rxi/json.lua`, and source-pack provenance.
 - 2026-07-18 — Release packages are produced by `tools/package_release.ps1` from the TOC manifest plus explicit notice files. ZIP entries use portable forward-slash paths under one `SxUpgrades` root and exclude development-only artifacts.
 - 2026-07-18 — The owner superseded the old phase-control UI requirement: phase metadata remains normalized and stored, but is no longer displayed in the main-window header. The remaining requested refinements must be implemented and tested one at a time.
