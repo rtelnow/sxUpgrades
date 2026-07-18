@@ -27,6 +27,66 @@ local GEM_SOCKET_TYPES_BY_NAME = {
 local enhancementEffectCache = {}
 local enhancementScanner
 
+local EQUIPPED_SLOT_TOKENS = {
+    HEAD = { "HeadSlot" },
+    NECK = { "NeckSlot" },
+    SHOULDER = { "ShoulderSlot" },
+    BACK = { "BackSlot" },
+    CHEST = { "ChestSlot" },
+    WRIST = { "WristSlot" },
+    HANDS = { "HandsSlot" },
+    WAIST = { "WaistSlot" },
+    LEGS = { "LegsSlot" },
+    FEET = { "FeetSlot" },
+    FINGER = { "Finger0Slot", "Finger1Slot" },
+    TRINKET = { "Trinket0Slot", "Trinket1Slot" },
+    MAIN_HAND = { "MainHandSlot" },
+    OFF_HAND = { "SecondaryHandSlot" },
+    RANGED = { "RangedSlot" },
+}
+
+local EQUIPPED_SLOT_FALLBACKS = {
+    HEAD = { 1 },
+    NECK = { 2 },
+    SHOULDER = { 3 },
+    BACK = { 15 },
+    CHEST = { 5 },
+    WRIST = { 9 },
+    HANDS = { 10 },
+    WAIST = { 6 },
+    LEGS = { 7 },
+    FEET = { 8 },
+    FINGER = { 11, 12 },
+    TRINKET = { 13, 14 },
+    MAIN_HAND = { 16 },
+    OFF_HAND = { 17 },
+    RANGED = { 18 },
+}
+
+local function getEquippedSlotIndices(slotKey)
+    local indices = {}
+    local tokens = EQUIPPED_SLOT_TOKENS[slotKey]
+
+    if type(_G.GetInventorySlotInfo) == "function" and type(tokens) == "table" then
+        for _, token in ipairs(tokens) do
+            local ok, slotIndex = pcall(_G.GetInventorySlotInfo, token)
+            slotIndex = ok and tonumber(slotIndex) or nil
+            if slotIndex and slotIndex > 0 then
+                indices[#indices + 1] = slotIndex
+            end
+        end
+    end
+
+    if #indices == 0 then
+        local fallbacks = EQUIPPED_SLOT_FALLBACKS[slotKey]
+        for _, slotIndex in ipairs(fallbacks or {}) do
+            indices[#indices + 1] = slotIndex
+        end
+    end
+
+    return indices
+end
+
 local function getContainerNumSlots(containerID)
     if _G.C_Container and type(_G.C_Container.GetContainerNumSlots) == "function" then
         local ok, slotCount = pcall(_G.C_Container.GetContainerNumSlots, containerID)
@@ -371,6 +431,71 @@ function Sx.Game.GetCarriedItemSet()
     end
 
     return itemSet, nil
+end
+
+function Sx.Game.GetEquippedItemLink(slotKey, itemID)
+    if type(slotKey) ~= "string" or type(_G.GetInventoryItemLink) ~= "function" then
+        return nil
+    end
+
+    local expectedItemID = Sx.Game.GetItemID(itemID)
+    for _, slotIndex in ipairs(getEquippedSlotIndices(slotKey)) do
+        local ok, itemLink = pcall(_G.GetInventoryItemLink, "player", slotIndex)
+        if ok and type(itemLink) == "string" then
+            local equippedItemID = Sx.Game.GetItemID(itemLink)
+            if not expectedItemID or equippedItemID == expectedItemID then
+                return itemLink, slotIndex
+            end
+        end
+    end
+
+    return nil
+end
+
+function Sx.Game.ParseItemEnhancements(itemLink)
+    if type(itemLink) ~= "string" then
+        return nil
+    end
+
+    local payload = string.match(itemLink, "item:([^|]+)")
+    if not payload then
+        return nil
+    end
+
+    local fields = {}
+    for field in string.gmatch(payload .. ":", "([^:]*):") do
+        fields[#fields + 1] = field
+        if #fields >= 6 then
+            break
+        end
+    end
+
+    local itemID = tonumber(fields[1])
+    if not itemID or itemID <= 0 or itemID ~= math.floor(itemID) then
+        return nil
+    end
+
+    local enchantID = tonumber(fields[2])
+    if not enchantID or enchantID <= 0 or enchantID ~= math.floor(enchantID) then
+        enchantID = nil
+    end
+
+    local gemIDs = {}
+    local gemCounts = {}
+    for fieldIndex = 3, 6 do
+        local gemID = tonumber(fields[fieldIndex])
+        if gemID and gemID > 0 and gemID == math.floor(gemID) then
+            gemIDs[#gemIDs + 1] = gemID
+            gemCounts[gemID] = (gemCounts[gemID] or 0) + 1
+        end
+    end
+
+    return {
+        itemID = itemID,
+        enchantID = enchantID,
+        gemIDs = gemIDs,
+        gemCounts = gemCounts,
+    }
 end
 
 function Sx.Game.GetBankItemSet()

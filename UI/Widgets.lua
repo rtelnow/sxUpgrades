@@ -224,3 +224,21 @@ function Widgets.RefreshOwnedStatus(status, itemID)
         status.sxTooltip = Sx.GetString("OWNED_STATUS_MISSING")
     end
 end
+
+function Widgets.RefreshEnhancementStatus(status, state)
+    status.check:Hide()
+    if state == "INSTALLED" then
+        status.ring:SetText("○")
+        status.ring:SetTextColor(unpack(Theme.colors.success))
+        status.check:Show()
+        status.sxTooltip = Sx.GetString("ENHANCEMENT_STATUS_INSTALLED")
+    elseif state == "MISSING" then
+        status.ring:SetText("○")
+        status.ring:SetTextColor(unpack(Theme.colors.muted))
+        status.sxTooltip = Sx.GetString("ENHANCEMENT_STATUS_MISSING")
+    else
+        status.ring:SetText("?")
+        status.ring:SetTextColor(unpack(Theme.colors.gold))
+        status.sxTooltip = Sx.GetString("ENHANCEMENT_STATUS_UNKNOWN")
+    end
+end

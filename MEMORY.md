@@ -2,14 +2,14 @@
 
 ## Active Phase & Goal
 
-**Current phase:** P1.3 — BiS Progress Bar (complete)
-**Current goal:** Preserve the verified 0.4.0 checkpoint and await the owner's next P1 direction.
+**Current phase:** P1.4 — Equipped Enhancement Validation (complete)
+**Current goal:** Preserve the verified 0.5.0 checkpoint and await the owner's next P1 direction.
 
-**State:** D2.6/MVP 0.1.0, P1.1/0.2.0, P1.2/0.3.0, and P1.3/0.4.0 are accepted. P1.3 derives a unique set of target itemIDs across all selected lists, compares it with the existing equipment/bags/bank availability index, and renders `owned / total (percent)` in the center footer. Gems and enchants are excluded, duplicate itemIDs count once, and progress is withheld until the personal-bank snapshot is known. The owner verified the progress bar in the real client. `dist/SxUpgrades-0.4.0.zip` passed its exact 34-file manifest/path audit and has SHA-256 `EDC4F0128360AE2E8C759B614696C1ED3AB03C6E172AFFEA713BF23DFDB92F57`. Exact gem/enchant validation remains deferred, and a standalone Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0 through P1.4/0.5.0 are accepted. P1.4 parses `enchantID` and up to four gem itemIDs from the concrete equipped item link, compares them with imported recommendations, and renders installed, missing, or unknown state beside each expanded enhancement. Duplicate gems are checked by required occurrence count; non-equipped items remain unknown rather than being reported missing. The owner verified the behavior in the real client. `dist/SxUpgrades-0.5.0.zip` passed its exact 35-file manifest/path audit and has SHA-256 `80C0E6BF849BFB93C2BBC781A11EA55F5C88072057A4017AAA58D9454F2FEAB6`. A standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Preserve verified version 0.4.0 and its local checkpoint.
+1. Preserve verified version 0.5.0 and its local checkpoint.
 2. Do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
 
 ## Architectural Decisions
@@ -38,6 +38,7 @@
 - 2026-07-18 — Imported-list specialization is derived from the talent tree with the greatest allocated-point total. Names and stat-weight profile labels are not authoritative specialization signals; missing talent data produces an explicit Unknown specialization.
 - 2026-07-18 — Sixty's compact talent link omits the numeric rank of maxed talents. The adapter combines link tree placement with the exact total from exported talent ranks, treats a close result as Unknown, and stores only class/spec metadata rather than raw talent data.
 - 2026-07-18 — The owner reconfirmed that enhancement status circles must represent actual gems/enchants on the equipped item, then chose to keep that validation deferred. The current visual pass does not claim installed state.
+- 2026-07-18 — P1.4 exact enhancement state is evaluated only from a concrete equipped item link. The same item in bags or the bank still counts as available, but its enhancements remain unknown; an equipped copy may be reported missing only when the imported recommendation has a comparable `enchantID` or gem itemID.
 
 ## Known Issues & Quirks
 

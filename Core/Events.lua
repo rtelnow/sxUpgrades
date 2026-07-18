@@ -366,6 +366,13 @@ end
 
 function Sx.Events.PLAYER_EQUIPMENT_CHANGED()
     callOwned("RefreshCarried")
+
+    local mainWindow = Sx.UI
+        and Sx.UI.MainWindow
+        and Sx.UI.MainWindow.frame
+    if mainWindow and mainWindow:IsShown() then
+        Sx.UI.MainWindow.Refresh()
+    end
 end
 
 function Sx.Events.BAG_UPDATE_DELAYED()

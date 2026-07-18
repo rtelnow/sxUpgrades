@@ -429,6 +429,7 @@ local function expandRecommendationGroups(groups)
                 enchantID = source.enchantID,
                 importedName = source.importedName,
                 fallbackID = source.fallbackID,
+                occurrenceIndex = occurrenceIndex,
                 listColors = {},
             }
             local seenLists = {}
@@ -545,6 +546,10 @@ local function createEnhancementRow(row, index)
     end
     detailRow.name = name
 
+    local enhancementStatus = Widgets.CreateOwnedStatus(detailRow)
+    enhancementStatus:SetSize(18, 18)
+    detailRow.enhancementStatus = enhancementStatus
+
     local listLabel = detailRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     listLabel:SetTextColor(unpack(Theme.colors.muted))
     listLabel:SetJustifyH("LEFT")
@@ -622,7 +627,7 @@ local function getEnhancementDisplay(view, detail)
     return name, icon
 end
 
-local function refreshEnhancementRow(view, detailRow, detail, yOffset)
+local function refreshEnhancementRow(view, detailRow, detail, equippedState, yOffset)
     local name
     local icon = DEFAULT_ITEM_ICON
 
@@ -636,9 +641,29 @@ local function refreshEnhancementRow(view, detailRow, detail, yOffset)
     detailRow.itemID = detail.itemID
     detailRow.spellID = detail.spellID
     detailRow.icon:SetTexture(icon)
-    detailRow.name:SetWidth(view.itemArea.width - 82)
+    local maxNameWidth = math.max(60, view.itemArea.width - 110)
+    detailRow.name:SetWidth(maxNameWidth)
     detailRow.name:SetText(name)
     detailRow.name:SetTextColor(unpack(Theme.colors.text))
+    local nameWidth = maxNameWidth
+    if detailRow.name.GetStringWidth then
+        nameWidth = math.min(
+            maxNameWidth,
+            math.ceil(detailRow.name:GetStringWidth() or maxNameWidth)
+        )
+    end
+    detailRow.enhancementStatus:ClearAllPoints()
+    detailRow.enhancementStatus:SetPoint(
+        "TOPLEFT",
+        detailRow,
+        "TOPLEFT",
+        57 + nameWidth,
+        -3
+    )
+    Widgets.RefreshEnhancementStatus(
+        detailRow.enhancementStatus,
+        Sx.Enhancements.GetRecommendationStatus(equippedState, detail)
+    )
     detailRow:Show()
 
     local nameHeight = 13
@@ -787,6 +812,7 @@ local function refreshItemRow(view, row, group, yOffset)
     end
 
     local availableDetails = buildRecommendationDetails(group)
+    local equippedState = Sx.Enhancements.GetEquippedState(group.slot, group.itemID)
     local canExpand = #availableDetails > 0
     if not canExpand and view.expandedKey == group.key then
         view.expandedKey = nil
@@ -839,6 +865,7 @@ local function refreshItemRow(view, row, group, yOffset)
             view,
             enhancementRow,
             detailData,
+            equippedState,
             detailOffset
         )
         detailOffset = detailOffset + detailHeight + DETAIL_ROW_GAP

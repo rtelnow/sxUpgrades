@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — 2026-07-18
+
+- Added exact gem and enchant validation for concrete equipped item links.
+- Added installed, missing, and unknown state markers beside recommendations.
+- Added duplicate-gem occurrence checks and equipment-change refreshes.
+- Kept bag and bank copies unknown to avoid judging the wrong item instance.
+
 ## 0.4.0 — 2026-07-18
 
 - Added a footer progress bar for the combined set of enabled gear lists.
