@@ -2,16 +2,16 @@
 
 ## Active Phase & Goal
 
-**Current phase:** D2.5 — Visual Pass (planning)
-**Current goal:** Propose the focused D2.5 visual plan and wait for owner approval before implementation.
+**Current phase:** D2.6 — Release Candidate (planning)
+**Current goal:** Propose the focused D2.6 smoke-test and packaging plan and wait for owner approval before implementation.
 
-**State:** D2.4 passed its real-client gate and all owner remarks were accepted. The right column renders relevant instances as expandable sections; an expanded instance always shows its complete ordered boss list. Zero-count bosses are muted, needed bosses are gold with distinct-entry counts, and needed bosses expand into per-membership item rows with item icons, quality colors, slot/list metadata, standard hover tooltips, and standard modified-click handling. Unknown, crafted, quest, vendor, reputation, PvP, and other sources remain separate non-boss sections. Main-window refresh, list toggles, imports, item-cache events, and source-column size changes refresh the source view without a permanent update loop. Source, boss, and item rows fill the live right-column width instead of retaining the creation-time minimum width.
+**State:** D2.5 passed its iterative real-client visual gate and the owner requested that work continue. The left slot navigation follows the mockup hierarchy without a redundant column heading, uses the first desired item's icon, and derives row/icon size from the live column height so all 15 slots evenly fill a normal window and remain scrollable at the minimum height. Profile/phase boxes and raid/boss rows expose full text on hover; flexible empty states and narrower list tabs remain inside their controls. Raid/boss counts use bordered badges, the main title has stronger hierarchy, and the footer summary uses a compact status panel without implying fake owned-state progress. Domain, import, index, source, and item-tooltip behavior are unchanged.
 
 ### Next Steps
 
-1. Create the local Git checkpoint for verified D2.4.
-2. Propose a focused D2.5 plan for mockup hierarchy, proportions, spacing, colors, and overflow states.
-3. Do not begin D2.5 implementation until the owner approves that plan.
+1. Create the local Git checkpoint for verified D2.5.
+2. Propose a focused D2.6 plan for the release audit, T01–T13 smoke matrix, clean runtime packaging, licenses, and version metadata.
+3. Do not begin D2.6 implementation until the owner approves that plan.
 
 ## Architectural Decisions
 
@@ -73,9 +73,9 @@
 - [x] D2.2 — Gear + Import UI. Real-client gate passed.
 - [x] D2.3 — Sources. Real-client source resolution and full Karazhan boss/count gate passed.
 - [x] D2.4 — Boss UI. Real-client accordion, counts, item hover/Shift-click, list refresh, non-boss sections, and responsive width gate passed.
-- [ ] D2.5 — Visual pass.
+- [x] D2.5 — Visual pass. Real-client hierarchy, overflow, long-text, count-badge, and adaptive left-panel gate passed.
 - [ ] D2.6 — Release candidate.
 
 ## Last Handoff
 
-D2.4 is complete and accepted in the real client. The full source accordion, boss counts, per-membership item rows, hover/Shift-click, list-toggle refresh, non-boss sections, and responsive row width worked without a reported Lua error. The next phase is D2.5 Visual Pass; propose its focused plan and wait for owner approval before changing the UI.
+D2.5 is complete and accepted in the real client. The mockup hierarchy, item icons, adaptive left-panel rows, source count badges, full-text hover behavior, flexible empty states, and compact footer passed the owner's iterative review without a reported Lua error. The next phase is D2.6 Release Candidate; propose its focused audit, smoke-test, and packaging plan and wait for owner approval.

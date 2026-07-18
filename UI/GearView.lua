@@ -7,7 +7,9 @@ local GearView = Sx.UI.GearView
 local Widgets = Sx.UI.Widgets
 local Theme = Sx.Theme
 
-local SLOT_ROW_HEIGHT = 27
+local SLOT_ROW_DEFAULT_HEIGHT = 27
+local SLOT_ROW_MIN_HEIGHT = 18
+local SLOT_ROW_MAX_HEIGHT = 34
 local SLOT_ROW_GAP = 3
 local ITEM_BASE_HEIGHT = 58
 local ITEM_ROW_GAP = 6
@@ -128,7 +130,7 @@ end
 
 local function createScrollArea(column)
     local scroll = CreateFrame("ScrollFrame", nil, column)
-    scroll:SetPoint("TOPLEFT", 8, -44)
+    scroll:SetPoint("TOPLEFT", 8, -(tonumber(column.contentTopInset) or 44))
     scroll:SetPoint("BOTTOMRIGHT", -8, 8)
     scroll:EnableMouseWheel(true)
 
@@ -172,17 +174,36 @@ local function getFirstFilledSlot(bySlot)
     return nil
 end
 
+local function getSlotRowHeight(view)
+    local availableHeight = view.slotArea.scroll:GetHeight() or 0
+    if availableHeight <= 0 then
+        return SLOT_ROW_DEFAULT_HEIGHT
+    end
+
+    local gapsHeight = (#SLOT_DEFINITIONS - 1) * SLOT_ROW_GAP
+    local rowHeight = (availableHeight - gapsHeight) / #SLOT_DEFINITIONS
+    return math.max(SLOT_ROW_MIN_HEIGHT, math.min(SLOT_ROW_MAX_HEIGHT, rowHeight))
+end
+
 local function createSlotButton(view, index)
     local button = Widgets.CreateButton(
         view.slotArea.content,
         view.slotArea.width,
-        SLOT_ROW_HEIGHT,
+        SLOT_ROW_DEFAULT_HEIGHT,
         ""
     )
     button.label:ClearAllPoints()
-    button.label:SetPoint("LEFT", 12, 0)
+    button.label:SetPoint("LEFT", 32, 0)
     button.label:SetPoint("RIGHT", -42, 0)
     button.label:SetJustifyH("LEFT")
+
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(21, 21)
+    icon:SetPoint("LEFT", 4, 0)
+    icon:SetTexture(DEFAULT_ITEM_ICON)
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    icon:Hide()
+    button.icon = icon
 
     local count = button:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     count:SetPoint("RIGHT", -10, 0)
@@ -226,10 +247,15 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
     view.leftColumn.empty:Hide()
     view.slotArea.scroll:Show()
 
+    local rowHeight = getSlotRowHeight(view)
+    local iconSize = math.max(14, math.min(22, rowHeight - 5))
+
     for index, definition in ipairs(SLOT_DEFINITIONS) do
         local button = view.slotButtons[index] or createSlotButton(view, index)
-        local itemCount = #bySlot[definition.key]
+        local groups = bySlot[definition.key]
+        local itemCount = #groups
         local selected = definition.key == view.selectedSlot
+        local firstGroup = groups[1]
 
         button:ClearAllPoints()
         button:SetPoint(
@@ -237,12 +263,28 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
             view.slotArea.content,
             "TOPLEFT",
             0,
-            -((index - 1) * (SLOT_ROW_HEIGHT + SLOT_ROW_GAP))
+            -((index - 1) * (rowHeight + SLOT_ROW_GAP))
         )
         button:SetWidth(view.slotArea.width)
+        button:SetHeight(rowHeight)
+        button.icon:SetSize(iconSize, iconSize)
         button:SetLabel(Sx.GetString(definition.localeKey))
         button.count:SetText(tostring(itemCount))
         button.count:SetTextColor(unpack(itemCount > 0 and Theme.colors.gold or Theme.colors.muted))
+        if firstGroup then
+            local itemInfo = Sx.Game.GetItemDisplayInfo(firstGroup.itemID)
+            if not itemInfo
+                and not view.failedItems[firstGroup.itemID]
+                and not view.pendingItems[firstGroup.itemID] then
+                view.pendingItems[firstGroup.itemID] = true
+                Sx.Game.RequestItemData(firstGroup.itemID)
+                itemInfo = Sx.Game.GetItemDisplayInfo(firstGroup.itemID)
+            end
+            button.icon:SetTexture(itemInfo and itemInfo.icon or DEFAULT_ITEM_ICON)
+            button.icon:Show()
+        else
+            button.icon:Hide()
+        end
         button.slotKey = definition.key
         button:SetEnabledState(true)
         button:SetAlpha((itemCount > 0 or selected) and 1 or 0.52)
@@ -255,7 +297,7 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
 
     setContentHeight(
         view.slotArea,
-        #SLOT_DEFINITIONS * (SLOT_ROW_HEIGHT + SLOT_ROW_GAP) - SLOT_ROW_GAP
+        #SLOT_DEFINITIONS * rowHeight + (#SLOT_DEFINITIONS - 1) * SLOT_ROW_GAP
     )
 end
 

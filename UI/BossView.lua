@@ -4,6 +4,7 @@ Sx.UI = Sx.UI or {}
 Sx.UI.BossView = Sx.UI.BossView or {}
 
 local BossView = Sx.UI.BossView
+local Widgets = Sx.UI.Widgets
 local Theme = Sx.Theme
 
 local INSTANCE_ROW_HEIGHT = 34
@@ -81,6 +82,18 @@ end
 
 local function getBackdropTemplate()
     return BackdropTemplateMixin and "BackdropTemplate" or nil
+end
+
+local function createCountBadge(parent)
+    local badge = CreateFrame("Frame", nil, parent, getBackdropTemplate())
+    badge:SetSize(28, 20)
+    badge:SetPoint("RIGHT", -6, 0)
+    Theme.ApplyBackdrop(badge, Theme.colors.panelAlt, Theme.colors.borderMuted)
+
+    local count = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    count:SetPoint("CENTER")
+    badge.count = count
+    return badge, count
 end
 
 local function createScrollArea(column)
@@ -231,11 +244,13 @@ local function collectOtherSections()
 end
 
 local function setSectionVisual(row, hovered)
+    local border = hovered and Theme.colors.gold or Theme.colors.borderMuted
     Theme.SetBackdropColors(
         row,
         hovered and Theme.colors.rowHover or Theme.colors.row,
-        hovered and Theme.colors.gold or Theme.colors.borderMuted
+        border
     )
+    Theme.SetBackdropColors(row.countBadge, Theme.colors.panelAlt, border)
 end
 
 local function createSectionRow(view, index)
@@ -262,16 +277,18 @@ local function createSectionRow(view, index)
     end
     row.label = label
 
-    local count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    count:SetPoint("RIGHT", -10, 0)
+    local countBadge, count = createCountBadge(row)
     count:SetTextColor(unpack(Theme.colors.gold))
+    row.countBadge = countBadge
     row.count = count
 
     row:SetScript("OnEnter", function(self)
         setSectionVisual(self, true)
+        Widgets.ShowTextTooltip(self, self.fullLabel, "ANCHOR_LEFT")
     end)
     row:SetScript("OnLeave", function(self)
         setSectionVisual(self, false)
+        Widgets.HideTextTooltip()
     end)
     row:SetScript("OnMouseDown", function(self, mouseButton)
         if mouseButton ~= "LeftButton" or not self.sectionKey then
@@ -301,11 +318,11 @@ local function refreshSectionRow(view, row, section, sectionKind, yOffset)
     row.sectionKey = section.key
     row.sectionKind = sectionKind
     row.arrow:SetText(expanded and "-" or "+")
-    row.label:SetText(
-        sectionKind == "INSTANCE"
-            and (Sx.Sources.GetLocalizedName(section.instance) or section.key)
-            or section.label
-    )
+    local fullLabel = sectionKind == "INSTANCE"
+        and (Sx.Sources.GetLocalizedName(section.instance) or section.key)
+        or section.label
+    row.fullLabel = fullLabel
+    row.label:SetText(fullLabel)
     row.label:SetTextColor(unpack(Theme.colors.text))
     row.count:SetText(tostring(section.count))
     setSectionVisual(row, false)
@@ -327,6 +344,7 @@ local function setBossRowVisual(row, hovered)
     end
 
     Theme.SetBackdropColors(row, background, border)
+    Theme.SetBackdropColors(row.countBadge, Theme.colors.panelAlt, border)
 end
 
 local function createBossRow(view, index)
@@ -348,7 +366,7 @@ local function createBossRow(view, index)
 
     local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     label:SetPoint("LEFT", 40, 0)
-    label:SetPoint("RIGHT", -34, 0)
+    label:SetPoint("RIGHT", -42, 0)
     label:SetJustifyH("LEFT")
     if label.SetWordWrap then
         label:SetWordWrap(false)
@@ -358,15 +376,17 @@ local function createBossRow(view, index)
     end
     row.label = label
 
-    local count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    count:SetPoint("RIGHT", -9, 0)
+    local countBadge, count = createCountBadge(row)
+    row.countBadge = countBadge
     row.count = count
 
     row:SetScript("OnEnter", function(self)
         setBossRowVisual(self, true)
+        Widgets.ShowTextTooltip(self, self.fullLabel, "ANCHOR_LEFT")
     end)
     row:SetScript("OnLeave", function(self)
         setBossRowVisual(self, false)
+        Widgets.HideTextTooltip()
     end)
     row:SetScript("OnMouseDown", function(self, mouseButton)
         if mouseButton ~= "LeftButton" or not self.bossStateKey or (self.needCount or 0) == 0 then
@@ -402,7 +422,8 @@ local function refreshBossRow(view, row, instanceKey, boss, need, yOffset)
     row.icon:SetVertexColor(color[1], color[2], color[3], needCount > 0 and 1 or 0.55)
     row.expand:SetText(needCount > 0 and (expanded and "-" or "+") or "")
     row.expand:SetTextColor(unpack(color))
-    row.label:SetText(Sx.Sources.GetLocalizedName(boss) or boss.key)
+    row.fullLabel = Sx.Sources.GetLocalizedName(boss) or boss.key
+    row.label:SetText(row.fullLabel)
     row.label:SetTextColor(unpack(color))
     row.count:SetText(tostring(needCount))
     row.count:SetTextColor(unpack(color))

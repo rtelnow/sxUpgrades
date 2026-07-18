@@ -10,6 +10,23 @@ local function getBackdropTemplate()
     return BackdropTemplateMixin and "BackdropTemplate" or nil
 end
 
+function Widgets.ShowTextTooltip(owner, text, anchor)
+    if not owner or type(text) ~= "string" or text == "" or not GameTooltip then
+        return
+    end
+
+    GameTooltip:SetOwner(owner, anchor or "ANCHOR_TOP")
+    GameTooltip:ClearLines()
+    GameTooltip:AddLine(text, 1, 1, 1, true)
+    GameTooltip:Show()
+end
+
+function Widgets.HideTextTooltip()
+    if GameTooltip then
+        GameTooltip:Hide()
+    end
+end
+
 function Widgets.CreatePanel(parent, backgroundColor, borderColor)
     local panel = CreateFrame("Frame", nil, parent, getBackdropTemplate())
     Theme.ApplyBackdrop(panel, backgroundColor, borderColor)
@@ -91,17 +108,11 @@ function Widgets.CreateButton(parent, width, height, text)
             setButtonVisual(self, true)
         end
 
-        if self.sxTooltip and GameTooltip then
-            GameTooltip:SetOwner(self, "ANCHOR_TOP")
-            GameTooltip:AddLine(self.sxTooltip, 1, 1, 1, true)
-            GameTooltip:Show()
-        end
+        Widgets.ShowTextTooltip(self, self.sxTooltip, "ANCHOR_TOP")
     end)
     button:SetScript("OnLeave", function(self)
         setButtonVisual(self, false)
-        if GameTooltip then
-            GameTooltip:Hide()
-        end
+        Widgets.HideTextTooltip()
     end)
     button:SetScript("OnMouseDown", function(self, mouseButton)
         if mouseButton == "LeftButton" and self.sxEnabled and self.sxAction then
@@ -115,6 +126,7 @@ end
 function Widgets.CreateLabelBox(parent, width, labelText)
     local box = Widgets.CreatePanel(parent, Theme.colors.row, Theme.colors.borderMuted)
     box:SetWidth(width)
+    box:EnableMouse(true)
 
     local label = box:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", 12, 0)
@@ -139,6 +151,17 @@ function Widgets.CreateLabelBox(parent, width, labelText)
     function box:SetLabel(value)
         self.label:SetText(value or "")
     end
+
+    function box:SetTooltip(value)
+        self.sxTooltip = value
+    end
+
+    box:SetScript("OnEnter", function(self)
+        Widgets.ShowTextTooltip(self, self.sxTooltip, "ANCHOR_TOP")
+    end)
+    box:SetScript("OnLeave", function()
+        Widgets.HideTextTooltip()
+    end)
 
     return box
 end

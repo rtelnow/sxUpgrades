@@ -92,23 +92,35 @@ local function applySavedPosition(frame)
     end
 end
 
-local function createColumn(parent, titleText, emptyText)
+local function createColumn(parent, titleText, emptyText, options)
     local column = Widgets.CreatePanel(parent, Theme.colors.panelAlt, Theme.colors.borderMuted)
+    local hideHeader = type(options) == "table" and options.hideHeader == true
 
     local header = Widgets.CreateSectionTitle(column, titleText)
     header:SetPoint("TOPLEFT", 10, -12)
     header:SetPoint("TOPRIGHT", -10, -12)
+    if hideHeader then
+        header:Hide()
+    end
     column.header = header
 
     local rule = Theme.CreateSolidTexture(column, "ARTWORK", Theme.colors.border)
     rule:SetPoint("TOPLEFT", 8, -38)
     rule:SetPoint("TOPRIGHT", -8, -38)
     rule:SetHeight(1)
+    if hideHeader then
+        rule:Hide()
+    end
+    column.rule = rule
+    column.contentTopInset = hideHeader and 8 or 44
 
     local empty = column:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    empty:SetPoint("CENTER", 0, 6)
-    empty:SetWidth(240)
+    empty:SetPoint("LEFT", 12, 6)
+    empty:SetPoint("RIGHT", -12, 6)
     empty:SetJustifyH("CENTER")
+    if empty.SetWordWrap then
+        empty:SetWordWrap(true)
+    end
     empty:SetText(emptyText)
     empty:SetTextColor(unpack(Theme.colors.muted))
     column.empty = empty
@@ -163,7 +175,7 @@ local function refreshListButtons(frame, profile, lists)
     local availableWidth = frame.windowWidth - 40
     local spacing = 8
     local buttonWidth = math.floor((availableWidth - spacing * (#lists - 1)) / #lists)
-    buttonWidth = math.max(150, math.min(260, buttonWidth))
+    buttonWidth = math.max(70, math.min(260, buttonWidth))
     local previous
 
     for index, list in ipairs(lists) do
@@ -204,7 +216,9 @@ function MainWindow.Refresh()
     local profile = Sx.Profiles.GetActive()
     if not profile then
         frame.profileBox:SetLabel(Sx.GetString("MAIN_PROFILE_EMPTY"))
+        frame.profileBox:SetTooltip(Sx.GetString("MAIN_PROFILE_EMPTY"))
         frame.phaseBox:SetLabel(Sx.GetString("MAIN_PHASE_NONE"))
+        frame.phaseBox:SetTooltip(Sx.GetString("MAIN_PHASE_NONE"))
         refreshListButtons(frame, {}, {})
         frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), 0))
         frame.footerSummary:SetText(string.format(Sx.GetString("MAIN_SUMMARY"), 0))
@@ -215,12 +229,17 @@ function MainWindow.Refresh()
 
     local lists = getSortedLists(profile)
     local activeList = getActiveList(profile)
-    frame.profileBox:SetLabel(profile.displayName or Sx.GetString("MAIN_PROFILE_EMPTY"))
+    local profileLabel = profile.displayName or Sx.GetString("MAIN_PROFILE_EMPTY")
+    frame.profileBox:SetLabel(profileLabel)
+    frame.profileBox:SetTooltip(profileLabel)
 
     if activeList and activeList.phase then
-        frame.phaseBox:SetLabel(string.format(Sx.GetString("MAIN_PHASE_FORMAT"), activeList.phase))
+        local phaseLabel = string.format(Sx.GetString("MAIN_PHASE_FORMAT"), activeList.phase)
+        frame.phaseBox:SetLabel(phaseLabel)
+        frame.phaseBox:SetTooltip(phaseLabel)
     else
         frame.phaseBox:SetLabel(Sx.GetString("MAIN_PHASE_NONE"))
+        frame.phaseBox:SetTooltip(Sx.GetString("MAIN_PHASE_NONE"))
     end
 
     refreshListButtons(frame, profile, lists)
@@ -287,7 +306,8 @@ local function createMainWindow()
     phaseBox:SetHeight(38)
     frame.phaseBox = phaseBox
 
-    local title = header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    local titleFont = _G.GameFontNormalHuge and "GameFontNormalHuge" or "GameFontNormalLarge"
+    local title = header:CreateFontString(nil, "OVERLAY", titleFont)
     title:SetPoint("CENTER", header, "CENTER", 0, 0)
     title:SetText(Sx.GetString("MAIN_TITLE"))
     title:SetTextColor(unpack(Theme.colors.gold))
@@ -338,7 +358,12 @@ local function createMainWindow()
     footerListCount:SetTextColor(unpack(Theme.colors.muted))
     frame.footerListCount = footerListCount
 
-    local footerSummary = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local footerSummaryBox = Widgets.CreatePanel(footer, Theme.colors.row, Theme.colors.borderMuted)
+    footerSummaryBox:SetSize(300, 26)
+    footerSummaryBox:SetPoint("CENTER")
+    frame.footerSummaryBox = footerSummaryBox
+
+    local footerSummary = footerSummaryBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     footerSummary:SetPoint("CENTER")
     footerSummary:SetTextColor(unpack(Theme.colors.gold))
     frame.footerSummary = footerSummary
@@ -362,7 +387,8 @@ local function createMainWindow()
     local leftColumn = createColumn(
         body,
         Sx.GetString("MAIN_COLUMN_SLOTS"),
-        Sx.GetString("MAIN_EMPTY_SLOTS")
+        Sx.GetString("MAIN_EMPTY_SLOTS"),
+        { hideHeader = true }
     )
     leftColumn:SetPoint("TOPLEFT")
     leftColumn:SetPoint("BOTTOMLEFT")
