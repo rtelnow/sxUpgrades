@@ -2,14 +2,14 @@
 
 ## Active Phase & Goal
 
-**Current phase:** P1.2 — Automatic Owned State (complete)
-**Current goal:** Preserve the verified 0.3.0 checkpoint and await the owner's next P1 direction.
+**Current phase:** P1.3 — BiS Progress Bar (complete)
+**Current goal:** Preserve the verified 0.4.0 checkpoint and await the owner's next P1 direction.
 
-**State:** D2.6/MVP 0.1.0, P1.1/0.2.0, and P1.2/0.3.0 are accepted. The owner verified binary availability from carried bags, equipped items, an open personal bank, the cached bank snapshot after closing the bank and `/reload`, and markers in both Gear and Loot Sources. Manual flags and copy counts remain excluded. `Core/Owned.lua` unions equipped/carried itemIDs with a schema-1 per-character bank snapshot; before the first scan an absent carried item truthfully shows `?`. `/sx owned <itemID>` passed against bag, bank, and equipped items. `dist/SxUpgrades-0.3.0.zip` passed its exact 34-file manifest/content-hash audit and has SHA-256 `AE15B55A6148ADB75784FF620A18206133209C0CEEBDEE1BD6E85C8B50B09950`. Exact gem/enchant validation remains deferred, and a standalone Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0, P1.1/0.2.0, P1.2/0.3.0, and P1.3/0.4.0 are accepted. P1.3 derives a unique set of target itemIDs across all selected lists, compares it with the existing equipment/bags/bank availability index, and renders `owned / total (percent)` in the center footer. Gems and enchants are excluded, duplicate itemIDs count once, and progress is withheld until the personal-bank snapshot is known. The owner verified the progress bar in the real client. `dist/SxUpgrades-0.4.0.zip` passed its exact 34-file manifest/path audit and has SHA-256 `EDC4F0128360AE2E8C759B614696C1ED3AB03C6E172AFFEA713BF23DFDB92F57`. Exact gem/enchant validation remains deferred, and a standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Preserve verified version 0.3.0 and its local checkpoint.
+1. Preserve verified version 0.4.0 and its local checkpoint.
 2. Do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
 
 ## Architectural Decisions

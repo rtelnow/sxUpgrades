@@ -64,22 +64,39 @@ local function getSortedLists(profile)
     return lists
 end
 
-local function getActiveList(profile)
-    if type(profile) ~= "table"
-        or type(profile.lists) ~= "table"
-        or type(profile.activeListId) ~= "string" then
-        return nil
+local function refreshProgress(frame, profile)
+    local present, total, bankScanned = 0, 0, false
+    if Sx.Owned and Sx.Owned.IsReady() then
+        present, total, bankScanned = Sx.Owned.GetProgress(profile)
     end
 
-    return profile.lists[profile.activeListId]
-end
-
-local function getEntryCount(list)
-    if type(list) ~= "table" or type(list.entries) ~= "table" then
-        return 0
+    frame.footerProgress:SetMinMaxValues(0, math.max(1, total))
+    if total == 0 then
+        frame.footerProgress:SetValue(0)
+        frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.success))
+        frame.footerSummary:SetText(Sx.GetString("MAIN_PROGRESS_EMPTY"))
+        frame.footerSummary:SetTextColor(unpack(Theme.colors.muted))
+        return
     end
 
-    return #list.entries
+    if not bankScanned then
+        frame.footerProgress:SetValue(0)
+        frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.gold))
+        frame.footerSummary:SetText(Sx.GetString("MAIN_PROGRESS_BANK_UNKNOWN"))
+        frame.footerSummary:SetTextColor(unpack(Theme.colors.gold))
+        return
+    end
+
+    local percent = math.floor((present / total) * 100 + 0.5)
+    frame.footerProgress:SetValue(present)
+    frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.success))
+    frame.footerSummary:SetText(string.format(
+        Sx.GetString("MAIN_PROGRESS"),
+        present,
+        total,
+        percent
+    ))
+    frame.footerSummary:SetTextColor(unpack(Theme.colors.text))
 end
 
 local function savePosition(frame)
@@ -247,7 +264,7 @@ function MainWindow.Refresh()
         frame.profileBox:SetTooltip(Sx.GetString("MAIN_PROFILE_EMPTY"))
         Sx.UI.ListSelector.Refresh({}, {})
         frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), 0))
-        frame.footerSummary:SetText(string.format(Sx.GetString("MAIN_SUMMARY"), 0))
+        refreshProgress(frame, nil)
         Sx.UI.GearView.Refresh(nil)
         Sx.UI.BossView.Refresh(nil)
         Sx.UI.Settings.Refresh()
@@ -255,7 +272,6 @@ function MainWindow.Refresh()
     end
 
     local lists = getSortedLists(profile)
-    local activeList = getActiveList(profile)
     local profileLabel = profile.displayName or Sx.GetString("MAIN_PROFILE_EMPTY")
     frame.profileBox:SetLabel(profileLabel)
     frame.profileBox:SetTooltip(profileLabel)
@@ -265,10 +281,7 @@ function MainWindow.Refresh()
     Sx.UI.BossView.Refresh(profile)
     Sx.UI.Settings.Refresh()
     frame.footerListCount:SetText(string.format(Sx.GetString("MAIN_LIST_COUNT"), #lists))
-    frame.footerSummary:SetText(string.format(
-        Sx.GetString("MAIN_SUMMARY"),
-        activeList and getEntryCount(activeList) or 0
-    ))
+    refreshProgress(frame, profile)
     frame.footerTooltip:SetText(string.format(
         Sx.GetString("MAIN_TOOLTIP_STATUS"),
         Sx.DB.IsTooltipEnabled()
@@ -386,7 +399,16 @@ local function createMainWindow()
     footerSummaryBox:SetPoint("CENTER")
     frame.footerSummaryBox = footerSummaryBox
 
-    local footerSummary = footerSummaryBox:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local footerProgress = CreateFrame("StatusBar", nil, footerSummaryBox)
+    footerProgress:SetPoint("TOPLEFT", 1, -1)
+    footerProgress:SetPoint("BOTTOMRIGHT", -1, 1)
+    footerProgress:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    footerProgress:SetMinMaxValues(0, 1)
+    footerProgress:SetValue(0)
+    footerProgress:SetStatusBarColor(unpack(Theme.colors.success))
+    frame.footerProgress = footerProgress
+
+    local footerSummary = footerProgress:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     footerSummary:SetPoint("CENTER")
     footerSummary:SetTextColor(unpack(Theme.colors.gold))
     frame.footerSummary = footerSummary

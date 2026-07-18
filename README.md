@@ -1,7 +1,7 @@
 # Sx Upgrades
 
 Sx Upgrades is a free in-game gear-planning addon for World of Warcraft: The
-Burning Crusade Classic Anniversary. Version 0.3.0 targets client 2.5.6 with
+Burning Crusade Classic Anniversary. Version 0.4.0 targets client 2.5.6 with
 `## Interface: 20506`.
 
 ## Features
@@ -14,6 +14,7 @@ Burning Crusade Classic Anniversary. Version 0.3.0 targets client 2.5.6 with
 - Hover item rows for standard tooltips and Shift-click links into chat.
 - Open or close the main window from a draggable, per-character minimap button.
 - Detect desired items in equipment, carried bags, and the cached personal bank.
+- Track combined BiS progress across enabled lists without double-counting items.
 
 ## Installation
 
@@ -41,15 +42,16 @@ The **Settings** button toggles Sx markings in item tooltips. Useful commands:
 - `/sx` — open or close the main window.
 - `/sx import` — open the import dialog.
 - `/sx status` — show profile and list status.
+- `/sx owned <itemID>` — diagnose an item's availability on the character.
 - `/sx tooltip on|off` — enable or disable tooltip markings.
 
 ## MVP limitations
 
-- TBC Anniversary is the only supported game version in 0.3.0.
+- TBC Anniversary is the only supported game version in 0.4.0.
 - Gems and enchants are recommendations; the addon does not claim that a
   generic item link is missing an enhancement.
 - Personal-bank availability refreshes when the bank is opened; mail, auction,
-  guild-bank, and BiS progress tracking are not included.
+  and guild-bank contents are not included.
 - Unknown sources are shown as unknown instead of being assigned to a guessed
   boss.
 

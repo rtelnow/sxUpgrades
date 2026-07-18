@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — 2026-07-18
+
+- Added a footer progress bar for the combined set of enabled gear lists.
+- Counted duplicate target item IDs once and excluded gems and enchants.
+- Used the existing equipment, bag, and cached personal-bank availability state.
+- Withheld the percentage until the personal bank has been scanned.
+
 ## 0.3.0 — 2026-07-18
 
 - Added automatic binary item-availability detection across equipped items,

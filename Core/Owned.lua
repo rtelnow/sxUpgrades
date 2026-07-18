@@ -129,6 +129,37 @@ function Owned.GetStatus(itemID)
     return "MISSING"
 end
 
+function Owned.GetProgress(profile)
+    local targetItems = {}
+    local total = 0
+    local present = 0
+
+    if type(profile) == "table" and type(profile.lists) == "table" then
+        for _, list in pairs(profile.lists) do
+            if type(list) == "table"
+                and list.enabled ~= false
+                and type(list.entries) == "table" then
+                for _, entry in ipairs(list.entries) do
+                    local itemID = type(entry) == "table"
+                        and Sx.Game.GetItemID(entry.itemID)
+                    if itemID and not targetItems[itemID] then
+                        targetItems[itemID] = true
+                        total = total + 1
+                    end
+                end
+            end
+        end
+    end
+
+    for itemID in pairs(targetItems) do
+        if Owned.IsOwned(itemID) then
+            present = present + 1
+        end
+    end
+
+    return present, total, Owned.IsBankScanned()
+end
+
 function Owned.RefreshCarried()
     if not Owned.IsReady() then
         return nil, "OWNED_STATE_NOT_READY"
