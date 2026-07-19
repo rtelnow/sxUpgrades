@@ -11,6 +11,7 @@ local ROW_HEIGHT = 28
 local MAX_PANEL_HEIGHT = 360
 local PANEL_HEADER_HEIGHT = 38
 local UNKNOWN = "UNKNOWN"
+local DELETE_DIALOG_KEY = "SX_UPGRADES_DELETE_LIST"
 
 local CLASS_ORDER = {
     "DRUID",
@@ -244,6 +245,68 @@ local function setRowsEnabled(lists, enabled)
     Sx.UI.MainWindow.Refresh()
 end
 
+local function deleteList(listId)
+    local deleted, errorCode = Sx.Profiles.DeleteList(listId)
+    if not deleted then
+        Sx.Print(string.format(
+            Sx.GetString("LIST_DELETE_ERROR"),
+            Sx.GetString(errorCode or "LIST_NOT_FOUND")
+        ))
+        return
+    end
+
+    Sx.Print(string.format(
+        Sx.GetString("LIST_DELETE_SUCCESS"),
+        deleted.name or deleted.id or "?"
+    ))
+    Sx.UI.MainWindow.Refresh()
+end
+
+local function ensureDeleteDialog()
+    if type(StaticPopupDialogs) ~= "table" or type(StaticPopup_Show) ~= "function" then
+        return false
+    end
+    if StaticPopupDialogs[DELETE_DIALOG_KEY] then
+        return true
+    end
+
+    StaticPopupDialogs[DELETE_DIALOG_KEY] = {
+        text = Sx.GetString("LIST_DELETE_CONFIRM"),
+        button1 = Sx.GetString("LIST_DELETE_ACCEPT"),
+        button2 = Sx.GetString("LIST_DELETE_CANCEL"),
+        OnAccept = function(dialog, data)
+            deleteList(data or dialog.data)
+        end,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        exclusive = true,
+        preferredIndex = 3,
+    }
+    return true
+end
+
+local function showDeleteDialog(list)
+    if type(list) ~= "table" or type(list.id) ~= "string" then
+        return
+    end
+    if not ensureDeleteDialog() then
+        Sx.Print(string.format(
+            Sx.GetString("LIST_DELETE_ERROR"),
+            Sx.GetString("MAIN_WINDOW_FAILED")
+        ))
+        return
+    end
+
+    ListSelector.Hide()
+    StaticPopup_Show(
+        DELETE_DIALOG_KEY,
+        list.name or list.id,
+        nil,
+        list.id
+    )
+end
+
 local function createRow(selector, index)
     local button = Widgets.CreateButton(selector.content, 100, ROW_HEIGHT - 2, "")
     button.poolIndex = index
@@ -291,6 +354,13 @@ local function createRow(selector, index)
 
         local enabledCount = getEnabledCount(row.lists)
         setRowsEnabled(row.lists, enabledCount < #row.lists)
+    end)
+
+    button:HookScript("OnMouseDown", function(self, mouseButton)
+        local row = self.rowData
+        if mouseButton == "RightButton" and row and row.kind == "list" then
+            showDeleteDialog(row.list)
+        end
     end)
 
     selector.rows[index] = button

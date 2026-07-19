@@ -2,15 +2,15 @@
 
 ## Active Phase & Goal
 
-**Current phase:** P1.5 — Remaining Loot Sources (complete)
-**Current goal:** Preserve the verified 0.6.0 checkpoint and await the owner's next P1 direction.
+**Current phase:** P1.8 — Import Guardrails and List Deletion (accepted)
+**Current goal:** Select and plan the next post-MVP phase.
 
-**State:** D2.6/MVP 0.1.0 through P1.5/0.6.0 are accepted. P1.5 calculates Loot Sources badges from memberships whose itemID is not available on the character, retains completed rows in expanded views, and keeps a completed boss expandable with a muted zero-count state. Completed item rows retain the green availability check while their other visuals are dimmed. Unknown pre-bank-scan items remain outstanding rather than being hidden. The owner verified the behavior in the real client. `dist/SxUpgrades-0.6.0.zip` passed its exact 35-file manifest/path audit and has SHA-256 `8730D224746E66C49E96D853FA6AD9516282E99E17913951999ECEC03856FC13`. A standalone Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0 through P1.8/0.9.0 are accepted. T15–T17 all passed in the real client on 2026-07-20: Mage imports with unknown specialization require an Arcane/Fire/Frost choice before saving; another class shows an error and is not added; right-click list deletion preserves the list on cancel, removes it on confirmation, and persists after `/reload`. No SavedVariables schema or raw-import retention changed. Local fixture JSON and locale parity checks pass; a standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Preserve verified version 0.6.0 and its local checkpoint.
-2. Do not push or publish without an explicit owner request; propose one bounded next P1 phase before implementation.
+1. Choose the next post-MVP feature and propose its focused implementation plan.
+2. Do not push or publish without an explicit owner request.
 
 ## Architectural Decisions
 
@@ -40,11 +40,21 @@
 - 2026-07-18 — The owner reconfirmed that enhancement status circles must represent actual gems/enchants on the equipped item, then chose to keep that validation deferred. The current visual pass does not claim installed state.
 - 2026-07-18 — P1.4 exact enhancement state is evaluated only from a concrete equipped item link. The same item in bags or the bank still counts as available, but its enhancements remain unknown; an equipped copy may be reported missing only when the imported recommendation has a comparable `enchantID` or gem itemID.
 - 2026-07-18 — P1.5 Loot Sources counts each existing source membership as outstanding until its itemID is known to be available. A single owned itemID therefore completes all selected-list memberships for that item; completed memberships remain visible, and an unscanned bank never causes an item to be hidden as completed.
+- 2026-07-18 — P1.6 uses the modern Retail Auction House as its visual language while preserving the existing three-column product structure. Missing known states use a red hollow circle, owned/installed states use a green circle with a check, and truly unknown states retain the yellow question mark. Loot Sources uses rounded raid/boss/item cards, and the progress bar is gold with black text across the center-column width.
+- 2026-07-19 — P1.7 exposes three account-wide font controls from 10 through 24 px: equipment categories and counters share one control, item names use one control, and raid/boss names share one control. The older stored `slotCounts` value remains tolerated but is no longer exposed or rendered, avoiding a destructive SavedVariables migration.
+- 2026-07-19 — Loot Sources groups memberships by itemID only within each concrete boss/non-boss source. One visible row and one badge count represent the item, while color markers preserve every selected-list membership. The runtime index remains membership-complete for tooltips and other consumers.
+- 2026-07-19 — Loot Sources raid/dungeon, non-boss category, and boss badges show acquired unique items over total unique items. Counter text is gray at zero progress, gold when partial, and green when complete; its size follows the shared raid/boss font control.
+- 2026-07-19 — A known imported class that differs from the current profile class is a stable import error at both Preview and Commit boundaries. Missing class metadata remains backward-compatible and cannot offer class-specific specialization choices.
+- 2026-07-19 — When a known same-class export has no inferred specialization, Import requires an explicit choice from that class's three TBC talent specializations before New or Replace can commit.
+- 2026-07-19 — List deletion is available only from a right-click confirmation dialog. Cancel is non-mutating; confirmation deletes on a copied profile, rebuilds the runtime index, then swaps the profile and selects the first remaining list ID if the active list was removed.
 
 ## Known Issues & Quirks
 
 - The local PC workspace is the source of truth. The bundled Git executable is available through the Codex workspace runtime. D1.6 is checkpointed as `34c3637`, D2.1 as `f65f5d3`, and the old unrelated GitHub template history was connected through the content-preserving merge `fb36180`. The project tree remained identical, no force-push was used, and `main` was published to `origin/main` after the owner explicitly requested it.
 - No Lua syntax checker or test runner has been confirmed in the environment. Do not report syntax/test success until a tool is detected or a harness is added.
+- The refined 0.8.0 archive was built as `dist/SxUpgrades-0.8.0.zip` with SHA-256 `237DB181D218E99A6C91CA54ACB176593DF27A1EEA5F30E4D0DA11D63E620E53`; the updated BossView was hash-verified after installation into the Anniversary client. The real-client gate is still pending.
+- The owner verified the acquired/total Loot Sources counters in the real client on 2026-07-19; raid/dungeon and boss badges work as intended.
+- The 0.9.0 archive was built as `dist/SxUpgrades-0.9.0.zip` with SHA-256 `417B06DDA0542669E7C3118BAE29CDAC294BC9B987E987C2844548DA3289D4AA`. Its 38-entry manifest passed, and the version plus all changed runtime files were hash-verified after installation into the Anniversary client. The owner explicitly requested a Windows notification followed by PC shutdown after this preparation.
 - D1.3 fixture parsing is verified in the real client through the Enter fallback: minimal `1/0/0/0`, full `2/2/1/0` plus one ignored wishlist entry, and invalid JSON rejection all matched expectations. Enter could add trailing whitespace after preview and trigger OnTextChanged, which immediately disabled Import as New again. The installed build compares trimmed source text before invalidating preview and still uses direct button `OnMouseDown`. Automated client control is prohibited; continue with owner-performed tests only.
 - D1.3 Minimal Test committed successfully as a new list in the real client. Chat reported `Imported list: Minimal Test`, and `/sx status` reported DB schema 1 and `Lists: 1`.
 - D1.3 Full Test committed successfully as a second list. Chat reported the expected full counts and `Imported list: Full Test`; `/sx status` reported `Lists: 2`.

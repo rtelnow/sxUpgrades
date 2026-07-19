@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.9.0 — 2026-07-19
+
+- Added a required class-specific specialization selector when talent inference
+  cannot identify the imported build.
+- Blocked preview and commit when an export targets a different character class.
+- Added right-click list deletion with explicit confirmation or cancellation.
+- Kept deletion atomic by rebuilding the runtime index before replacing the
+  saved profile and selecting a deterministic fallback active list.
+
+## 0.8.0 — 2026-07-18
+
+- Added account-wide in-game font-size controls for equipment categories and
+  counters, item names, and raid/boss names.
+- Kept item metadata two pixels smaller than the configured item-name size.
+- Made equipment rows and Loot Sources raid/boss rows respond to font changes.
+- Scaled boss skull icons together with the raid/boss font setting.
+- Grouped duplicate Loot Sources entries by item while preserving list-color
+  markers and counting each unique item once per source.
+- Removed item IDs and list names from compact list-membership metadata.
+- Changed raid, dungeon, source-category, and boss badges to acquired/total
+  progress counters with gray, gold, and green progress states.
+
+## 0.7.0 — 2026-07-18
+
+- Added dedicated TGA graphics for missing, owned/installed, and unknown states.
+- Restyled raid, boss, and nested loot rows as rounded auction-style cards.
+- Added quality-colored borders to nested loot icons.
+- Matched center-column item icon borders to the Loot Sources cards.
+- Lightened the base, panel, row, and completed-item backgrounds.
+- Enlarged item availability graphics and placed them before item icons.
+- Kept the center item header anchored while enhancement rows expand below it.
+- Moved 27x27 enhancement-state graphics before their 34x34 icons.
+- Increased enhancement names to 16 px and list metadata to 14 px.
+- Vertically centered each enhancement text block against its icon.
+- Changed slot counters to show owned unique items over tracked unique items.
+- Increased item names to 16 px and item metadata to 14 px in both item columns.
+- Vertically centered each item text block against its icon in both columns.
+- Changed the progress bar to gold with black text across the center column.
+
 ## 0.6.0 — 2026-07-18
 
 - Changed raid and boss badges to count only outstanding target memberships.

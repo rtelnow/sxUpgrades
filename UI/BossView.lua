@@ -8,11 +8,26 @@ local Widgets = Sx.UI.Widgets
 local Theme = Sx.Theme
 
 local INSTANCE_ROW_HEIGHT = 34
-local BOSS_ROW_HEIGHT = 28
-local ITEM_ROW_HEIGHT = 50
+local BOSS_ROW_HEIGHT = 32
+local ITEM_ROW_HEIGHT = 58
+local ITEM_NAME_FONT_SIZE = 16
+local ITEM_META_FONT_SIZE = 14
 local ROW_GAP = 4
+local MAX_LIST_MARKERS = 6
 local DEFAULT_ITEM_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local BOSS_ICON = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+
+local function getSourceFontSize()
+    return Sx.DB.GetFontSize("sourceNames") or 14
+end
+
+local function getSectionRowHeight()
+    return math.max(INSTANCE_ROW_HEIGHT, getSourceFontSize() + 16)
+end
+
+local function getBossRowHeight()
+    return math.max(BOSS_ROW_HEIGHT, getSourceFontSize() + 14)
+end
 
 local SLOT_LOCALE_KEYS = {
     HEAD = "SLOT_HEAD",
@@ -86,7 +101,7 @@ end
 
 local function createCountBadge(parent)
     local badge = CreateFrame("Frame", nil, parent, getBackdropTemplate())
-    badge:SetSize(28, 20)
+    badge:SetSize(44, 24)
     badge:SetPoint("RIGHT", -6, 0)
     Theme.ApplyBackdrop(badge, Theme.colors.panelAlt, Theme.colors.borderMuted)
 
@@ -94,6 +109,33 @@ local function createCountBadge(parent)
     count:SetPoint("CENTER")
     badge.count = count
     return badge, count
+end
+
+local function getOwnedCount(remainingCount, totalCount)
+    local remaining = math.max(0, tonumber(remainingCount) or 0)
+    local total = math.max(0, tonumber(totalCount) or 0)
+    return math.max(0, total - math.min(total, remaining)), total
+end
+
+local function getProgressColor(ownedCount, totalCount)
+    if totalCount > 0 and ownedCount >= totalCount then
+        return Theme.colors.success
+    end
+    if ownedCount > 0 then
+        return Theme.colors.gold
+    end
+    return Theme.colors.muted
+end
+
+local function refreshCountBadge(row, remainingCount, totalCount, fontSize)
+    local ownedCount, total = getOwnedCount(remainingCount, totalCount)
+    local badgeWidth = math.max(44, math.ceil((fontSize or 14) * 3.1))
+    row.countBadge:SetWidth(badgeWidth)
+    row.countBadge:SetHeight(math.max(24, (fontSize or 14) + 8))
+    Widgets.SetFontSize(row.count, fontSize or 14)
+    row.count:SetText(string.format("%d/%d", ownedCount, total))
+    row.count:SetTextColor(unpack(getProgressColor(ownedCount, total)))
+    return badgeWidth
 end
 
 local function createScrollArea(column)
@@ -153,6 +195,46 @@ local function setContentHeight(area, height)
     end
 end
 
+local function groupMemberships(memberships)
+    local groups = {}
+    local byItemID = {}
+
+    for _, membership in ipairs(memberships or {}) do
+        local itemID = type(membership) == "table" and membership.itemID or nil
+        if type(itemID) == "number" then
+            local group = byItemID[itemID]
+            if not group then
+                group = {
+                    itemID = itemID,
+                    membership = membership,
+                    memberships = {},
+                    listColors = {},
+                    seenLists = {},
+                }
+                byItemID[itemID] = group
+                groups[#groups + 1] = group
+            end
+
+            group.memberships[#group.memberships + 1] = membership
+            local listKey = membership.listId or membership.listName or "?"
+            if not group.seenLists[listKey] then
+                group.seenLists[listKey] = true
+                group.listColors[#group.listColors + 1] = membership.listColor
+            end
+        end
+    end
+
+    return groups
+end
+
+local function getNeedGroups(need)
+    if type(need) ~= "table" or type(need.memberships) ~= "table" then
+        return {}
+    end
+
+    return groupMemberships(need.memberships)
+end
+
 local function getNeedCounts(need)
     if type(need) ~= "table" then
         return 0, 0
@@ -163,15 +245,15 @@ local function getNeedCounts(need)
         return count, count
     end
 
+    local groups = getNeedGroups(need)
     local remaining = 0
-    for _, membership in ipairs(need.memberships) do
-        local itemID = type(membership) == "table" and membership.itemID or nil
-        if not (Sx.Owned and Sx.Owned.IsOwned(itemID)) then
+    for _, group in ipairs(groups) do
+        if not (Sx.Owned and Sx.Owned.IsOwned(group.itemID)) then
             remaining = remaining + 1
         end
     end
 
-    return remaining, #need.memberships
+    return remaining, #groups
 end
 
 local function getInstanceNeedCounts(instanceKey, instance)
@@ -235,7 +317,7 @@ local function collectOtherSections()
                 needRecords[#needRecords + 1] = {
                     signature = signature,
                     source = need.source,
-                    memberships = need.memberships,
+                    groups = getNeedGroups(need),
                 }
                 total = total + remainingCount
                 totalCount = totalCount + needTotalCount
@@ -290,7 +372,7 @@ local function setSectionVisual(row, hovered)
         background,
         border
     )
-    Theme.SetBackdropColors(row.countBadge, Theme.colors.panelAlt, border)
+    Theme.SetBackdropColors(row.countBadge, background, border)
 end
 
 local function createSectionRow(view, index)
@@ -358,20 +440,26 @@ local function refreshSectionRow(view, row, section, sectionKind, yOffset)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", view.area.content, "TOPLEFT", 0, -yOffset)
     row:SetPoint("TOPRIGHT", view.area.content, "TOPRIGHT", 0, -yOffset)
+    row:SetHeight(getSectionRowHeight())
     row.sectionKey = section.key
     row.sectionKind = sectionKind
     row.needCount = section.count or 0
-    row.arrow:SetText(expanded and "-" or "+")
+    row.targetCount = section.totalCount or 0
+    row.arrow:SetText(expanded and "v" or ">")
     local color = row.needCount > 0 and Theme.colors.gold or Theme.colors.muted
     row.arrow:SetTextColor(unpack(color))
     local fullLabel = sectionKind == "INSTANCE"
         and (Sx.Sources.GetLocalizedName(section.instance) or section.key)
         or section.label
     row.fullLabel = fullLabel
+    local sourceFontSize = getSourceFontSize()
+    local badgeWidth = refreshCountBadge(row, row.needCount, row.targetCount, sourceFontSize)
+    row.label:ClearAllPoints()
+    row.label:SetPoint("LEFT", 32, 0)
+    row.label:SetPoint("RIGHT", -(badgeWidth + 12), 0)
+    Widgets.SetFontSize(row.label, sourceFontSize)
     row.label:SetText(fullLabel)
     row.label:SetTextColor(unpack(row.needCount > 0 and Theme.colors.text or Theme.colors.muted))
-    row.count:SetText(tostring(section.count))
-    row.count:SetTextColor(unpack(color))
     setSectionVisual(row, false)
     row:Show()
 end
@@ -385,13 +473,13 @@ local function setBossRowVisual(row, hovered)
     if hovered and (row.targetCount or 0) > 0 then
         background = Theme.colors.rowHover
         border = Theme.colors.gold
-    elseif expanded then
-        background = Theme.colors.rowHover
+    elseif expanded and needed then
+        background = Theme.colors.rowActive
         border = Theme.colors.gold
     end
 
     Theme.SetBackdropColors(row, background, border)
-    Theme.SetBackdropColors(row.countBadge, Theme.colors.panelAlt, border)
+    Theme.SetBackdropColors(row.countBadge, background, border)
 end
 
 local function createBossRow(view, index)
@@ -407,12 +495,12 @@ local function createBossRow(view, index)
     row.icon = icon
 
     local expand = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    expand:SetPoint("LEFT", 25, 0)
+    expand:SetPoint("LEFT", icon, "RIGHT", 3, 0)
     expand:SetWidth(12)
     row.expand = expand
 
     local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", 40, 0)
+    label:SetPoint("LEFT", expand, "RIGHT", 3, 0)
     label:SetPoint("RIGHT", -42, 0)
     label:SetJustifyH("LEFT")
     if label.SetWordWrap then
@@ -464,20 +552,27 @@ local function refreshBossRow(view, row, instanceKey, boss, need, yOffset)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", view.area.content, "TOPLEFT", 10, -yOffset)
     row:SetPoint("TOPRIGHT", view.area.content, "TOPRIGHT", 0, -yOffset)
+    row:SetHeight(getBossRowHeight())
     row.instanceKey = instanceKey
     row.bossKey = boss.key
     row.bossStateKey = stateKey
     row.needCount = needCount
     row.targetCount = targetCount
     row.isExpanded = expanded
+    local sourceFontSize = getSourceFontSize()
+    local badgeWidth = refreshCountBadge(row, needCount, targetCount, sourceFontSize)
+    local bossIconSize = math.max(12, math.min(30, sourceFontSize + 2))
+    row.icon:SetSize(bossIconSize, bossIconSize)
     row.icon:SetVertexColor(color[1], color[2], color[3], needCount > 0 and 1 or 0.55)
-    row.expand:SetText(targetCount > 0 and (expanded and "-" or "+") or "")
+    row.expand:SetText(targetCount > 0 and (expanded and "v" or ">") or "")
     row.expand:SetTextColor(unpack(color))
     row.fullLabel = Sx.Sources.GetLocalizedName(boss) or boss.key
+    row.label:ClearAllPoints()
+    row.label:SetPoint("LEFT", row.expand, "RIGHT", 3, 0)
+    row.label:SetPoint("RIGHT", -(badgeWidth + 12), 0)
+    Widgets.SetFontSize(row.label, sourceFontSize)
     row.label:SetText(row.fullLabel)
     row.label:SetTextColor(unpack(color))
-    row.count:SetText(tostring(needCount))
-    row.count:SetTextColor(unpack(color))
     setBossRowVisual(row, false)
     row:Show()
 
@@ -490,17 +585,13 @@ local function getMembershipMeta(membership, source)
     if slotLocaleKey then
         values[#values + 1] = Sx.GetString(slotLocaleKey)
     end
-    if membership.listName then
-        values[#values + 1] = membership.listName
-    elseif membership.listId then
-        values[#values + 1] = membership.listId
-    end
     if source and source.name then
         values[#values + 1] = source.name
     elseif source and source.profession then
         values[#values + 1] = source.profession
     end
 
+    values[#values + 1] = Sx.GetString("MAIN_ENHANCEMENT_LISTS")
     return table.concat(values, " • ")
 end
 
@@ -524,25 +615,28 @@ local function createItemRow(view, index)
     row:EnableMouse(true)
     Theme.ApplyBackdrop(row, Theme.colors.row, Theme.colors.borderMuted)
 
-    local marker = Theme.CreateSolidTexture(row, "ARTWORK", Theme.colors.text)
-    marker:SetSize(7, 32)
-    marker:SetPoint("LEFT", 7, 0)
-    row.marker = marker
+    local ownedStatus = Widgets.CreateOwnedStatus(row)
+    ownedStatus:SetSize(30, 30)
+    ownedStatus.icon:SetSize(30, 30)
+    ownedStatus:SetPoint("LEFT", 18, 0)
+    row.ownedStatus = ownedStatus
 
-    local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(34, 34)
-    icon:SetPoint("LEFT", 19, 0)
+    local iconBorder = CreateFrame("Frame", nil, row, getBackdropTemplate())
+    iconBorder:SetSize(44, 44)
+    iconBorder:SetPoint("LEFT", ownedStatus, "RIGHT", 6, 0)
+    Theme.ApplyBackdrop(iconBorder, { 0, 0, 0, 0 }, Theme.colors.borderMuted)
+    row.iconBorder = iconBorder
+
+    local icon = iconBorder:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(38, 38)
+    icon:SetPoint("CENTER")
     icon:SetTexture(DEFAULT_ITEM_ICON)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.icon = icon
 
-    local ownedStatus = Widgets.CreateOwnedStatus(row)
-    ownedStatus:SetPoint("TOPLEFT", icon, "TOPRIGHT", 2, 0)
-    row.ownedStatus = ownedStatus
-
     local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", ownedStatus, "TOPRIGHT", 4, -1)
-    name:SetPoint("TOPRIGHT", -8, -7)
+    name:SetPoint("TOPLEFT", iconBorder, "RIGHT", 6, 17)
+    name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -12)
     name:SetJustifyH("LEFT")
     if name.SetWordWrap then
         name:SetWordWrap(false)
@@ -550,11 +644,14 @@ local function createItemRow(view, index)
     if name.SetMaxLines then
         name:SetMaxLines(1)
     end
+    local itemNameFont, _, itemNameFlags = name:GetFont()
+    if itemNameFont then
+        name:SetFont(itemNameFont, ITEM_NAME_FONT_SIZE, itemNameFlags or "")
+    end
     row.itemName = name
 
     local meta = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    meta:SetPoint("BOTTOMLEFT", 61, 7)
-    meta:SetPoint("BOTTOMRIGHT", -8, 7)
+    meta:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
     meta:SetJustifyH("LEFT")
     meta:SetTextColor(unpack(Theme.colors.muted))
     if meta.SetWordWrap then
@@ -563,7 +660,19 @@ local function createItemRow(view, index)
     if meta.SetMaxLines then
         meta:SetMaxLines(1)
     end
+    local itemMetaFont, _, itemMetaFlags = meta:GetFont()
+    if itemMetaFont then
+        meta:SetFont(itemMetaFont, ITEM_META_FONT_SIZE, itemMetaFlags or "")
+    end
     row.meta = meta
+
+    row.listMarkers = {}
+    for markerIndex = 1, MAX_LIST_MARKERS do
+        local marker = Theme.CreateSolidTexture(row, "ARTWORK", Theme.colors.muted)
+        marker:SetSize(8, 8)
+        marker:Hide()
+        row.listMarkers[markerIndex] = marker
+    end
 
     row:SetScript("OnEnter", function(self)
         setItemRowVisual(self, true)
@@ -596,7 +705,8 @@ local function createItemRow(view, index)
     return row
 end
 
-local function refreshItemRow(view, row, membership, source, yOffset)
+local function refreshItemRow(view, row, group, source, yOffset)
+    local membership = group.membership
     local itemID = membership.itemID
     local itemInfo = Sx.Game.GetItemDisplayInfo(itemID)
     local itemName
@@ -621,28 +731,37 @@ local function refreshItemRow(view, row, membership, source, yOffset)
         itemName = string.format(Sx.GetString("MAIN_ITEM_LOADING"), itemID)
     end
 
-    local listColor = type(membership.listColor) == "table"
-        and membership.listColor
-        or Theme.colors.text
-
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", view.area.content, "TOPLEFT", 26, -yOffset)
     row:SetPoint("TOPRIGHT", view.area.content, "TOPRIGHT", 0, -yOffset)
     row.itemID = itemID
     row.icon:SetTexture(icon)
+    Theme.SetBackdropColors(row.iconBorder, { 0, 0, 0, 0 }, { red, green, blue, 1 })
     Widgets.RefreshOwnedStatus(row.ownedStatus, itemID)
+    local itemNameSize = Sx.DB.GetFontSize("itemNames") or ITEM_NAME_FONT_SIZE
+    local itemMetaSize = math.max(8, itemNameSize - 2)
+    local textBlockHeight = itemNameSize + 4 + itemMetaSize
+    local textTopOffset = math.floor((ITEM_ROW_HEIGHT - textBlockHeight) / 2)
+    Widgets.SetFontSize(row.itemName, itemNameSize)
+    Widgets.SetFontSize(row.meta, itemMetaSize)
+    row.itemName:ClearAllPoints()
+    row.itemName:SetPoint(
+        "TOPLEFT",
+        row.iconBorder,
+        "RIGHT",
+        6,
+        math.floor(textBlockHeight / 2)
+    )
+    row.itemName:SetPoint("TOPRIGHT", row, "TOPRIGHT", -8, -textTopOffset)
+    row.meta:ClearAllPoints()
+    row.meta:SetPoint("TOPLEFT", row.itemName, "BOTTOMLEFT", 0, -4)
     local isOwned = Sx.Owned and Sx.Owned.IsOwned(itemID) == true
     row.isOwned = isOwned
-    row.marker:SetVertexColor(
-        listColor[1] or 1,
-        listColor[2] or 1,
-        listColor[3] or 1,
-        isOwned and 0.4 or 1
-    )
     if row.icon.SetDesaturated then
         row.icon:SetDesaturated(isOwned)
     end
     row.icon:SetAlpha(isOwned and 0.45 or 1)
+    row.iconBorder:SetAlpha(isOwned and 0.45 or 1)
     row.itemName:SetText(itemName)
     if isOwned then
         row.itemName:SetTextColor(unpack(Theme.colors.muted))
@@ -651,15 +770,31 @@ local function refreshItemRow(view, row, membership, source, yOffset)
     end
     row.meta:SetText(getMembershipMeta(membership, source))
     row.meta:SetAlpha(isOwned and 0.55 or 1)
+    for markerIndex, marker in ipairs(row.listMarkers) do
+        local listColor = group.listColors[markerIndex]
+        if type(listColor) == "table" then
+            marker:ClearAllPoints()
+            marker:SetPoint("LEFT", row.meta, "RIGHT", 6 + (markerIndex - 1) * 12, 0)
+            marker:SetVertexColor(
+                listColor[1] or 1,
+                listColor[2] or 1,
+                listColor[3] or 1,
+                isOwned and 0.4 or 1
+            )
+            marker:Show()
+        else
+            marker:Hide()
+        end
+    end
     setItemRowVisual(row, false)
     row:Show()
 end
 
 local function renderOtherItems(view, section, yOffset, itemIndex)
     for _, needRecord in ipairs(section.needs) do
-        for _, membership in ipairs(needRecord.memberships) do
+        for _, group in ipairs(needRecord.groups) do
             local row = view.itemRows[itemIndex] or createItemRow(view, itemIndex)
-            refreshItemRow(view, row, membership, needRecord.source, yOffset)
+            refreshItemRow(view, row, group, needRecord.source, yOffset)
             yOffset = yOffset + ITEM_ROW_HEIGHT + ROW_GAP
             itemIndex = itemIndex + 1
         end
@@ -703,6 +838,8 @@ refreshRows = function(view)
     view.area.scroll:Show()
 
     local yOffset = 0
+    local sectionRowHeight = getSectionRowHeight()
+    local bossRowHeight = getBossRowHeight()
     local sectionIndex = 1
     local bossIndex = 1
     local itemIndex = 1
@@ -711,7 +848,7 @@ refreshRows = function(view)
         local sectionRow = view.sectionRows[sectionIndex] or createSectionRow(view, sectionIndex)
         refreshSectionRow(view, sectionRow, section, "INSTANCE", yOffset)
         sectionIndex = sectionIndex + 1
-        yOffset = yOffset + INSTANCE_ROW_HEIGHT + ROW_GAP
+        yOffset = yOffset + sectionRowHeight + ROW_GAP
 
         if view.expandedInstances[section.key] then
             for _, boss in ipairs(section.instance.bosses) do
@@ -719,12 +856,12 @@ refreshRows = function(view)
                 local bossRow = view.bossRows[bossIndex] or createBossRow(view, bossIndex)
                 local expanded = refreshBossRow(view, bossRow, section.key, boss, need, yOffset)
                 bossIndex = bossIndex + 1
-                yOffset = yOffset + BOSS_ROW_HEIGHT + ROW_GAP
+                yOffset = yOffset + bossRowHeight + ROW_GAP
 
                 if expanded and need and type(need.memberships) == "table" then
-                    for _, membership in ipairs(need.memberships) do
+                    for _, group in ipairs(getNeedGroups(need)) do
                         local itemRow = view.itemRows[itemIndex] or createItemRow(view, itemIndex)
-                        refreshItemRow(view, itemRow, membership, nil, yOffset)
+                        refreshItemRow(view, itemRow, group, nil, yOffset)
                         itemIndex = itemIndex + 1
                         yOffset = yOffset + ITEM_ROW_HEIGHT + ROW_GAP
                     end
@@ -737,7 +874,7 @@ refreshRows = function(view)
         local sectionRow = view.sectionRows[sectionIndex] or createSectionRow(view, sectionIndex)
         refreshSectionRow(view, sectionRow, section, "OTHER", yOffset)
         sectionIndex = sectionIndex + 1
-        yOffset = yOffset + INSTANCE_ROW_HEIGHT + ROW_GAP
+        yOffset = yOffset + sectionRowHeight + ROW_GAP
 
         if view.expandedOther[section.key] then
             yOffset, itemIndex = renderOtherItems(view, section, yOffset, itemIndex)

@@ -233,7 +233,10 @@ function Sx.Index.Rebuild(profileId)
 end
 ```
 
-Two entries with the same `itemID` remain two entries. Do not deduplicate boss counts by itemID.
+Two entries with the same `itemID` remain distinct runtime memberships so tooltip
+and list consumers retain complete context. Loot Sources is the exception at the
+view-model boundary: group memberships by `itemID` inside each concrete source,
+count the item once, and preserve every selected list as a color marker.
 
 ## Tooltip Pattern
 

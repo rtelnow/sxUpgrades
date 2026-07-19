@@ -1,0 +1,15 @@
+{
+  "name": "Paladin Unknown Spec Test",
+  "phase": 2,
+  "character": {
+    "name": "Test Paladin",
+    "level": 70,
+    "gameClass": "PALADIN"
+  },
+  "items": [
+    {
+      "id": 29066,
+      "slot": "CHEST"
+    }
+  ]
+}

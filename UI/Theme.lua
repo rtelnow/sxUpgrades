@@ -2,12 +2,15 @@ local _, Sx = ...
 
 Sx.Theme = {
     colors = {
-        background = { 0.035, 0.040, 0.042, 0.98 },
-        panel = { 0.075, 0.082, 0.084, 0.98 },
-        panelAlt = { 0.055, 0.060, 0.062, 0.98 },
-        row = { 0.100, 0.105, 0.102, 0.95 },
-        rowHover = { 0.145, 0.135, 0.105, 0.98 },
+        background = { 0.075, 0.082, 0.090, 0.98 },
+        panel = { 0.135, 0.145, 0.155, 0.98 },
+        panelAlt = { 0.110, 0.120, 0.130, 0.98 },
+        row = { 0.155, 0.165, 0.175, 0.96 },
+        rowHover = { 0.205, 0.190, 0.145, 0.98 },
+        rowActive = { 0.205, 0.150, 0.045, 0.98 },
         gold = { 0.90, 0.70, 0.24, 1.00 },
+        progressGold = { 0.96, 0.73, 0.12, 1.00 },
+        progressTrack = { 0.63, 0.46, 0.12, 1.00 },
         border = { 0.42, 0.33, 0.14, 1.00 },
         borderMuted = { 0.22, 0.20, 0.15, 1.00 },
         text = { 0.91, 0.88, 0.81, 1.00 },
@@ -23,6 +26,7 @@ Sx.Theme = {
 
 local Theme = Sx.Theme
 local SOLID_TEXTURE = "Interface\\Buttons\\WHITE8X8"
+local ROUNDED_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border"
 
 local function setTextureColor(texture, color)
     texture:SetTexture(SOLID_TEXTURE)
@@ -82,10 +86,10 @@ function Theme.ApplyBackdrop(frame, backgroundColor, borderColor)
     if frame.SetBackdrop then
         frame:SetBackdrop({
             bgFile = SOLID_TEXTURE,
-            edgeFile = SOLID_TEXTURE,
+            edgeFile = ROUNDED_BORDER,
             tile = false,
-            edgeSize = 1,
-            insets = { left = 1, right = 1, top = 1, bottom = 1 },
+            edgeSize = 10,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
         })
     else
         createFallbackBackdrop(frame)

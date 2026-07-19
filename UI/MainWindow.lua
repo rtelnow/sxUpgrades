@@ -73,30 +73,30 @@ local function refreshProgress(frame, profile)
     frame.footerProgress:SetMinMaxValues(0, math.max(1, total))
     if total == 0 then
         frame.footerProgress:SetValue(0)
-        frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.success))
+        frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.progressGold))
         frame.footerSummary:SetText(Sx.GetString("MAIN_PROGRESS_EMPTY"))
-        frame.footerSummary:SetTextColor(unpack(Theme.colors.muted))
+        frame.footerSummary:SetTextColor(0, 0, 0, 1)
         return
     end
 
     if not bankScanned then
         frame.footerProgress:SetValue(0)
-        frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.gold))
+        frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.progressGold))
         frame.footerSummary:SetText(Sx.GetString("MAIN_PROGRESS_BANK_UNKNOWN"))
-        frame.footerSummary:SetTextColor(unpack(Theme.colors.gold))
+        frame.footerSummary:SetTextColor(0, 0, 0, 1)
         return
     end
 
     local percent = math.floor((present / total) * 100 + 0.5)
     frame.footerProgress:SetValue(present)
-    frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.success))
+    frame.footerProgress:SetStatusBarColor(unpack(Theme.colors.progressGold))
     frame.footerSummary:SetText(string.format(
         Sx.GetString("MAIN_PROGRESS"),
         present,
         total,
         percent
     ))
-    frame.footerSummary:SetTextColor(unpack(Theme.colors.text))
+    frame.footerSummary:SetTextColor(0, 0, 0, 1)
 end
 
 local function savePosition(frame)
@@ -210,6 +210,17 @@ local function updateColumnLayout(frame, measuredWidth, measuredHeight)
     frame.windowHeight = height
     frame.leftColumn:SetWidth(leftWidth)
     frame.centerColumn:SetWidth(centerWidth)
+    if frame.footerSummaryBox and frame.footer then
+        frame.footerSummaryBox:ClearAllPoints()
+        frame.footerSummaryBox:SetPoint(
+            "LEFT",
+            frame.footer,
+            "LEFT",
+            leftWidth + COLUMN_GAP,
+            0
+        )
+        frame.footerSummaryBox:SetWidth(centerWidth)
+    end
 
     if Sx.UI.GearView and Sx.UI.GearView.OnSizeChanged then
         Sx.UI.GearView.OnSizeChanged()
@@ -394,7 +405,7 @@ local function createMainWindow()
     footerListCount:SetTextColor(unpack(Theme.colors.muted))
     frame.footerListCount = footerListCount
 
-    local footerSummaryBox = Widgets.CreatePanel(footer, Theme.colors.row, Theme.colors.borderMuted)
+    local footerSummaryBox = Widgets.CreatePanel(footer, Theme.colors.progressTrack, Theme.colors.borderMuted)
     footerSummaryBox:SetSize(300, 26)
     footerSummaryBox:SetPoint("CENTER")
     frame.footerSummaryBox = footerSummaryBox
@@ -405,12 +416,12 @@ local function createMainWindow()
     footerProgress:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
     footerProgress:SetMinMaxValues(0, 1)
     footerProgress:SetValue(0)
-    footerProgress:SetStatusBarColor(unpack(Theme.colors.success))
+    footerProgress:SetStatusBarColor(unpack(Theme.colors.progressGold))
     frame.footerProgress = footerProgress
 
     local footerSummary = footerProgress:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     footerSummary:SetPoint("CENTER")
-    footerSummary:SetTextColor(unpack(Theme.colors.gold))
+    footerSummary:SetTextColor(0, 0, 0, 1)
     frame.footerSummary = footerSummary
 
     local footerTooltip = footer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

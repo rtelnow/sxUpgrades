@@ -99,9 +99,10 @@ Use anonymized real exports when possible. Do not commit personal names or publi
 
 - One itemID maps to every enabled membership.
 - Disabled lists are excluded.
-- Duplicate slot entries remain distinct requirements.
+- Duplicate slot entries remain distinct runtime memberships but are grouped by
+  itemID inside each concrete Loot Sources section.
 - Deleting/replacing/toggling rebuilds index once.
-- Boss count uses entries, not unique item IDs.
+- Boss and source counts use unique item IDs within that concrete source.
 - Multiple sources are preserved.
 - Unknown and typed non-boss sources are not assigned to a boss.
 
@@ -123,6 +124,9 @@ Use anonymized real exports when possible. Do not commit personal names or publi
 | T12 | Unknown/non-boss source | Import a crafted/PvP/unknown item | It is not assigned to a random boss |
 | T13 | Enhancement recommendation | Import entry with gems/enchant; hover generic item | Recommendation shown; no false “missing” assertion |
 | T14 | Smoke session | Play normally for 30 minutes with common tooltip interactions | No blocker, duplicate Sx lines or noticeable hover delay |
+| T15 | Unknown specialization | Preview a same-class export without recognizable talents | Class-specific selector appears; save stays disabled until one specialization is selected |
+| T16 | Class mismatch | Preview an export for another class | Localized error appears; no preview can be committed and existing lists remain unchanged |
+| T17 | Delete list | Right-click a list name, cancel once, then confirm | Cancel preserves it; confirm removes it, refreshes all views, and survives `/reload` |
 
 ## Phase Gates
 

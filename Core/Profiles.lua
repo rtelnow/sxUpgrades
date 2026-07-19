@@ -149,6 +149,18 @@ local function createList(normalized, listId, previousList, colorIndex)
     }
 end
 
+local function getFirstListId(lists)
+    local listIds = {}
+    for listId, list in pairs(lists or {}) do
+        if type(listId) == "string" and type(list) == "table" then
+            listIds[#listIds + 1] = listId
+        end
+    end
+
+    table.sort(listIds)
+    return listIds[1]
+end
+
 function Sx.Profiles.GetActiveList(profile)
     profile = profile or Sx.Profiles.GetActive()
     if type(profile) ~= "table" or type(profile.lists) ~= "table" then
@@ -178,6 +190,18 @@ function Sx.Profiles.CommitList(normalized, replaceListId)
     local profile, errorCode = Sx.Profiles.GetActive()
     if not profile then
         return nil, errorCode
+    end
+
+    local targetClass = normalized.character and normalized.character.gameClass or nil
+    if type(targetClass) == "string"
+        and type(profile.class) == "string"
+        and string.upper(targetClass) ~= string.upper(profile.class) then
+        return nil, "IMPORT_CLASS_MISMATCH"
+    end
+    if type(targetClass) == "string"
+        and (type(normalized.specialization) ~= "string"
+            or normalized.specialization == "") then
+        return nil, "INVALID_SPECIALIZATION"
     end
 
     local nextProfile = Sx.DB.Copy(profile)
@@ -287,4 +311,38 @@ function Sx.Profiles.SetListsEnabled(listIds, enabled)
     Sx.Profiles.currentProfileId = nextProfile.id
 
     return nextProfile, nil
+end
+
+function Sx.Profiles.DeleteList(listId)
+    if type(listId) ~= "string" or listId == "" then
+        return nil, "LIST_NOT_FOUND"
+    end
+
+    local profile, errorCode = Sx.Profiles.GetActive()
+    if not profile then
+        return nil, errorCode
+    end
+
+    local nextProfile = Sx.DB.Copy(profile)
+    local deletedList = nextProfile.lists[listId]
+    if type(deletedList) ~= "table" then
+        return nil, "LIST_NOT_FOUND"
+    end
+
+    nextProfile.lists[listId] = nil
+    if nextProfile.activeListId == listId then
+        nextProfile.activeListId = getFirstListId(nextProfile.lists)
+    end
+
+    local rebuilt
+    rebuilt, errorCode = rebuildRuntimeIndex(nextProfile)
+    if not rebuilt then
+        return nil, errorCode
+    end
+
+    local account = Sx.DB.GetAccount()
+    account.profiles[nextProfile.id] = nextProfile
+    Sx.Profiles.currentProfileId = nextProfile.id
+
+    return deletedList, nil
 end

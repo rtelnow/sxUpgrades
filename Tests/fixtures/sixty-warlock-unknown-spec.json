@@ -1,0 +1,15 @@
+{
+  "name": "Warlock Unknown Spec Test",
+  "phase": 2,
+  "character": {
+    "name": "Test Warlock",
+    "level": 70,
+    "gameClass": "WARLOCK"
+  },
+  "items": [
+    {
+      "id": 29076,
+      "slot": "HEAD"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 ## Interface: 20506
 ## Title: Sx Upgrades
 ## Notes: Import Sixty Upgrades gear plans and show them in item tooltips
-## Version: 0.6.0
+## Version: 0.9.0
 ## Author: Roman
 ## SavedVariables: SxUpgradesDB
 ## SavedVariablesPerCharacter: SxUpgradesCharDB

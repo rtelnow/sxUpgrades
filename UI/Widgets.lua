@@ -5,6 +5,9 @@ Sx.UI.Widgets = Sx.UI.Widgets or {}
 
 local Widgets = Sx.UI.Widgets
 local Theme = Sx.Theme
+local STATUS_MISSING_TEXTURE = "Interface\\AddOns\\SxUpgrades\\Media\\StatusMissing"
+local STATUS_OWNED_TEXTURE = "Interface\\AddOns\\SxUpgrades\\Media\\StatusOwned"
+local STATUS_UNKNOWN_TEXTURE = "Interface\\AddOns\\SxUpgrades\\Media\\StatusUnknown"
 
 local function getBackdropTemplate()
     return BackdropTemplateMixin and "BackdropTemplate" or nil
@@ -25,6 +28,20 @@ function Widgets.HideTextTooltip()
     if GameTooltip then
         GameTooltip:Hide()
     end
+end
+
+function Widgets.SetFontSize(fontString, size)
+    if not fontString or type(size) ~= "number" then
+        return false
+    end
+
+    local fontPath, _, flags = fontString:GetFont()
+    if not fontPath then
+        return false
+    end
+
+    fontString:SetFont(fontPath, size, flags or "")
+    return true
 end
 
 function Widgets.CreatePanel(parent, backgroundColor, borderColor)
@@ -181,18 +198,11 @@ function Widgets.CreateOwnedStatus(parent)
     status:SetSize(20, 20)
     status:EnableMouse(true)
 
-    local ring = status:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    ring:SetPoint("CENTER", 0, 0)
-    ring:SetText("○")
-    status.ring = ring
-
-    local check = status:CreateTexture(nil, "OVERLAY")
-    check:SetSize(18, 18)
-    check:SetPoint("CENTER", 0, 0)
-    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    check:SetVertexColor(unpack(Theme.colors.success))
-    check:Hide()
-    status.check = check
+    local icon = status:CreateTexture(nil, "OVERLAY")
+    icon:SetSize(18, 18)
+    icon:SetPoint("CENTER", 0, 0)
+    icon:SetTexture(STATUS_UNKNOWN_TEXTURE)
+    status.icon = icon
 
     status:SetScript("OnEnter", function(self)
         Widgets.ShowTextTooltip(self, self.sxTooltip, "ANCHOR_TOP")
@@ -208,37 +218,27 @@ function Widgets.RefreshOwnedStatus(status, itemID)
     local owned = ownedReady and Sx.Owned.IsOwned(itemID)
     local bankScanned = ownedReady and Sx.Owned.IsBankScanned()
 
-    status.check:Hide()
     if owned then
-        status.ring:SetText("○")
-        status.ring:SetTextColor(unpack(Theme.colors.success))
-        status.check:Show()
+        status.icon:SetTexture(STATUS_OWNED_TEXTURE)
         status.sxTooltip = Sx.GetString("OWNED_STATUS_PRESENT")
     elseif not bankScanned then
-        status.ring:SetText("?")
-        status.ring:SetTextColor(unpack(Theme.colors.gold))
+        status.icon:SetTexture(STATUS_UNKNOWN_TEXTURE)
         status.sxTooltip = Sx.GetString("OWNED_STATUS_BANK_UNKNOWN")
     else
-        status.ring:SetText("○")
-        status.ring:SetTextColor(unpack(Theme.colors.muted))
+        status.icon:SetTexture(STATUS_MISSING_TEXTURE)
         status.sxTooltip = Sx.GetString("OWNED_STATUS_MISSING")
     end
 end
 
 function Widgets.RefreshEnhancementStatus(status, state)
-    status.check:Hide()
     if state == "INSTALLED" then
-        status.ring:SetText("○")
-        status.ring:SetTextColor(unpack(Theme.colors.success))
-        status.check:Show()
+        status.icon:SetTexture(STATUS_OWNED_TEXTURE)
         status.sxTooltip = Sx.GetString("ENHANCEMENT_STATUS_INSTALLED")
     elseif state == "MISSING" then
-        status.ring:SetText("○")
-        status.ring:SetTextColor(unpack(Theme.colors.muted))
+        status.icon:SetTexture(STATUS_MISSING_TEXTURE)
         status.sxTooltip = Sx.GetString("ENHANCEMENT_STATUS_MISSING")
     else
-        status.ring:SetText("?")
-        status.ring:SetTextColor(unpack(Theme.colors.gold))
+        status.icon:SetTexture(STATUS_UNKNOWN_TEXTURE)
         status.sxTooltip = Sx.GetString("ENHANCEMENT_STATUS_UNKNOWN")
     end
 end

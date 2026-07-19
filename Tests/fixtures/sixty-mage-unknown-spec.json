@@ -1,0 +1,15 @@
+{
+  "name": "Mage Unknown Spec Test",
+  "phase": 2,
+  "character": {
+    "name": "Test Mage",
+    "level": 70,
+    "gameClass": "MAGE"
+  },
+  "items": [
+    {
+      "id": 29076,
+      "slot": "HEAD"
+    }
+  ]
+}

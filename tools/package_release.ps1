@@ -78,6 +78,9 @@ $noticeFiles = @(
     "LICENSE",
     "LICENSES.md",
     "Media\MinimapIcon.tga",
+    "Media\StatusMissing.tga",
+    "Media\StatusOwned.tga",
+    "Media\StatusUnknown.tga",
     "Data\TBC\README.md",
     "Data\TBC\COPYING-AtlasLoot-GPL-2.0.txt"
 )

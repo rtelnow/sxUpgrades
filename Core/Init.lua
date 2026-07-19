@@ -1,7 +1,7 @@
 local addonName, Sx = ...
 
 local DEFAULT_LOCALE = "enUS"
-local FALLBACK_VERSION = "0.3.0"
+local FALLBACK_VERSION = "0.9.0"
 
 Sx.name = addonName
 Sx.version = GetAddOnMetadata and GetAddOnMetadata(addonName, "Version") or FALLBACK_VERSION

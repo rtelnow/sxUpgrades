@@ -4,6 +4,23 @@ Sx.UI = Sx.UI or {}
 Sx.UI.ImportDialog = Sx.UI.ImportDialog or {}
 
 local ImportDialog = Sx.UI.ImportDialog
+local showError
+
+local function getSpecializationLabel(specialization)
+    if type(specialization) ~= "string" then
+        return Sx.GetString("IMPORT_SPECIALIZATION_CHOOSE")
+    end
+    return Sx.GetString("SPEC_" .. specialization)
+end
+
+local function hideSpecializationMenu(frame)
+    if frame.specializationMenu then
+        frame.specializationMenu:Hide()
+    end
+    if frame.specializationButtonArrow then
+        frame.specializationButtonArrow:SetText("v")
+    end
+end
 
 local function trimText(value)
     return (value or ""):match("^%s*(.-)%s*$")
@@ -34,8 +51,19 @@ end
 local function resetPreview(frame, clearText)
     frame.preview = nil
     frame.previewText = nil
+    frame.specializationRequired = false
+    frame.specializationOptions = nil
     setButtonEnabled(frame.importNewButton, false)
     setButtonEnabled(frame.replaceButton, false)
+    hideSpecializationMenu(frame)
+    if frame.specializationPanel then
+        frame.specializationPanel:Hide()
+    end
+    if frame.scroll then
+        frame.scroll:ClearAllPoints()
+        frame.scroll:SetPoint("TOPLEFT", frame.instructions, "BOTTOMLEFT", 2, -12)
+        frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -40, 112)
+    end
 
     if clearText then
         frame.suppressTextChanged = true
@@ -44,7 +72,66 @@ local function resetPreview(frame, clearText)
     end
 end
 
-local function showError(frame, errorCode)
+local function setCommitButtonsForPreview(frame)
+    local ready = frame.preview ~= nil
+        and not (frame.specializationRequired and not frame.preview.specialization)
+    setButtonEnabled(frame.importNewButton, ready)
+
+    local profile = Sx.Profiles.GetActive()
+    local activeList = profile and Sx.Profiles.GetActiveList(profile) or nil
+    setButtonEnabled(frame.replaceButton, ready and activeList ~= nil)
+end
+
+local function refreshSpecializationSelector(frame)
+    local visible = frame.specializationRequired == true
+    if not visible then
+        hideSpecializationMenu(frame)
+        frame.specializationPanel:Hide()
+        return
+    end
+
+    frame.scroll:ClearAllPoints()
+    frame.scroll:SetPoint("TOPLEFT", frame.instructions, "BOTTOMLEFT", 2, -12)
+    frame.scroll:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -40, 166)
+    frame.specializationButton:SetText(getSpecializationLabel(
+        frame.preview and frame.preview.specialization
+    ))
+
+    for index, button in ipairs(frame.specializationOptionButtons) do
+        local specialization = frame.specializationOptions[index]
+        button.specialization = specialization
+        button:SetText(getSpecializationLabel(specialization))
+        if specialization then
+            button:Show()
+        else
+            button:Hide()
+        end
+    end
+
+    frame.specializationPanel:Show()
+end
+
+local function selectSpecialization(frame, specialization)
+    local replacement, errorCode = Sx.Import.Sixty.WithSpecialization(
+        frame.preview,
+        specialization
+    )
+    if not replacement then
+        showError(frame, errorCode)
+        return
+    end
+
+    frame.preview = replacement
+    hideSpecializationMenu(frame)
+    refreshSpecializationSelector(frame)
+    setCommitButtonsForPreview(frame)
+    setStatus(frame, string.format(
+        Sx.GetString("IMPORT_SPECIALIZATION_SELECTED"),
+        getSpecializationLabel(replacement.specialization)
+    ), false)
+end
+
+showError = function(frame, errorCode)
     local reason = Sx.GetString(errorCode or "COMMIT_FAILED")
     local message = string.format(Sx.GetString("IMPORT_ERROR"), reason)
     setStatus(frame, message, true)
@@ -79,10 +166,13 @@ local function previewImport(frame)
 
     frame.preview = normalized
     frame.previewText = trimText(frame.editBox:GetText())
-    setButtonEnabled(frame.importNewButton, true)
-
-    local activeList = Sx.Profiles.GetActiveList(profile)
-    setButtonEnabled(frame.replaceButton, activeList ~= nil)
+    frame.specializationOptions = Sx.Import.Sixty.GetSpecializations(
+        normalized.character and normalized.character.gameClass
+    )
+    frame.specializationRequired = not normalized.specialization
+        and #frame.specializationOptions > 0
+    refreshSpecializationSelector(frame)
+    setCommitButtonsForPreview(frame)
 
     local preview = normalized.preview
     local message = string.format(
@@ -101,6 +191,10 @@ local function previewImport(frame)
         )
     end
 
+    if frame.specializationRequired then
+        message = message .. " " .. Sx.GetString("IMPORT_SPECIALIZATION_REQUIRED")
+    end
+
     setStatus(frame, message, false)
     Sx.Print(message)
 end
@@ -108,6 +202,10 @@ end
 local function commitImport(frame, replaceActive)
     if not frame.preview then
         showError(frame, "IMPORT_NO_PREVIEW")
+        return
+    end
+    if frame.specializationRequired and not frame.preview.specialization then
+        showError(frame, "INVALID_SPECIALIZATION")
         return
     end
 
@@ -211,6 +309,7 @@ local function createDialog()
     instructions:SetPoint("RIGHT", frame, "RIGHT", -22, 0)
     instructions:SetJustifyH("LEFT")
     instructions:SetText(Sx.GetString("IMPORT_INSTRUCTIONS"))
+    frame.instructions = instructions
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", instructions, "BOTTOMLEFT", 2, -12)
@@ -224,7 +323,11 @@ local function createDialog()
     editBox:SetHeight(350)
     editBox:SetTextInsets(8, 8, 8, 8)
     editBox:SetScript("OnEscapePressed", function(self)
+        hideSpecializationMenu(frame)
         self:ClearFocus()
+    end)
+    editBox:SetScript("OnMouseDown", function()
+        hideSpecializationMenu(frame)
     end)
     editBox:SetScript("OnEnterPressed", function(self)
         self:ClearFocus()
@@ -247,7 +350,98 @@ local function createDialog()
         setStatus(frame, "", false)
     end)
     scroll:SetScrollChild(editBox)
+    scroll:SetScript("OnMouseDown", function()
+        hideSpecializationMenu(frame)
+    end)
+    frame.scroll = scroll
     frame.editBox = editBox
+
+    local specializationPanel = CreateFrame("Frame", nil, frame, template)
+    specializationPanel:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 116)
+    specializationPanel:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 116)
+    specializationPanel:SetHeight(42)
+    specializationPanel:SetFrameLevel(frame:GetFrameLevel() + 30)
+    if specializationPanel.SetBackdrop then
+        specializationPanel:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true,
+            tileSize = 16,
+            edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        specializationPanel:SetBackdropColor(0.10, 0.11, 0.12, 0.98)
+        specializationPanel:SetBackdropBorderColor(0.70, 0.52, 0.18, 1)
+    end
+    frame.specializationPanel = specializationPanel
+
+    local specializationLabel = specializationPanel:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontHighlight"
+    )
+    specializationLabel:SetPoint("LEFT", 12, 0)
+    specializationLabel:SetText(Sx.GetString("IMPORT_SPECIALIZATION_LABEL"))
+
+    local specializationButton = createButton(
+        specializationPanel,
+        260,
+        Sx.GetString("IMPORT_SPECIALIZATION_CHOOSE")
+    )
+    specializationButton:SetPoint("RIGHT", -8, 0)
+    specializationButton:SetScript("OnMouseDown", function(_, mouseButton)
+        if mouseButton ~= "LeftButton" then
+            return
+        end
+        local shown = frame.specializationMenu:IsShown()
+        hideSpecializationMenu(frame)
+        if not shown then
+            frame.specializationMenu:Show()
+            frame.specializationButtonArrow:SetText("^")
+        end
+    end)
+    frame.specializationButton = specializationButton
+
+    local specializationButtonArrow = specializationButton:CreateFontString(
+        nil,
+        "OVERLAY",
+        "GameFontNormal"
+    )
+    specializationButtonArrow:SetPoint("RIGHT", -10, 0)
+    specializationButtonArrow:SetText("v")
+    frame.specializationButtonArrow = specializationButtonArrow
+
+    local specializationMenu = CreateFrame("Frame", nil, frame, template)
+    specializationMenu:SetSize(260, 92)
+    specializationMenu:SetPoint("BOTTOMRIGHT", specializationButton, "TOPRIGHT", 0, 4)
+    specializationMenu:SetFrameLevel(frame:GetFrameLevel() + 50)
+    if specializationMenu.SetBackdrop then
+        specializationMenu:SetBackdrop({
+            bgFile = "Interface\\Buttons\\WHITE8X8",
+            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            tile = true,
+            tileSize = 16,
+            edgeSize = 12,
+            insets = { left = 3, right = 3, top = 3, bottom = 3 },
+        })
+        specializationMenu:SetBackdropColor(0.05, 0.055, 0.06, 1)
+        specializationMenu:SetBackdropBorderColor(0.70, 0.52, 0.18, 1)
+    end
+    frame.specializationMenu = specializationMenu
+    frame.specializationOptionButtons = {}
+
+    for index = 1, 3 do
+        local option = createButton(specializationMenu, 244, 26, "")
+        option:SetPoint("TOP", 0, -(6 + (index - 1) * 28))
+        option:SetScript("OnMouseDown", function(self, mouseButton)
+            if mouseButton == "LeftButton" and self.specialization then
+                selectSpecialization(frame, self.specialization)
+            end
+        end)
+        frame.specializationOptionButtons[index] = option
+    end
+    specializationMenu:Hide()
+    specializationPanel:Hide()
 
     local statusFrame = CreateFrame("Frame", nil, frame)
     statusFrame:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 68)

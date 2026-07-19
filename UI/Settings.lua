@@ -7,6 +7,12 @@ local Settings = Sx.UI.Settings
 local Widgets = Sx.UI.Widgets
 local Theme = Sx.Theme
 
+local FONT_SETTINGS = {
+    { key = "slotLabels", localeKey = "SETTINGS_FONT_SLOT_LABELS" },
+    { key = "itemNames", localeKey = "SETTINGS_FONT_ITEM_NAMES" },
+    { key = "sourceNames", localeKey = "SETTINGS_FONT_SOURCE_NAMES" },
+}
+
 local function getBackdropTemplate()
     return BackdropTemplateMixin and "BackdropTemplate" or nil
 end
@@ -24,6 +30,77 @@ local function refreshView(view)
         enabled and Theme.colors.rowHover or Theme.colors.row,
         enabled and Theme.colors.gold or Theme.colors.borderMuted
     )
+
+    local minimum, maximum = Sx.DB.GetFontSizeBounds()
+    for _, definition in ipairs(FONT_SETTINGS) do
+        local row = view.fontRows and view.fontRows[definition.key]
+        if row then
+            local value = Sx.DB.GetFontSize(definition.key)
+            row.value:SetText(string.format("%d px", value))
+            row.minus:SetEnabledState(value > minimum)
+            row.plus:SetEnabledState(value < maximum)
+        end
+    end
+end
+
+local function changeFontSize(view, key, delta)
+    local minimum, maximum = Sx.DB.GetFontSizeBounds()
+    local current = Sx.DB.GetFontSize(key)
+    local nextValue = math.max(minimum, math.min(maximum, current + delta))
+    if nextValue == current then
+        return
+    end
+
+    local changed, errorCode = Sx.DB.SetFontSize(key, nextValue)
+    if not changed then
+        Sx.Print(Sx.GetString(errorCode or "INVALID_DB_FIELD"))
+        return
+    end
+
+    refreshView(view)
+    if Sx.UI.MainWindow then
+        Sx.UI.MainWindow.Refresh()
+    end
+end
+
+local function createFontRow(parent, view, definition, index)
+    local row = Widgets.CreatePanel(parent, Theme.colors.panelAlt, Theme.colors.borderMuted)
+    row:SetPoint("TOPLEFT", 10, -(151 + (index - 1) * 44))
+    row:SetPoint("TOPRIGHT", -10, -(151 + (index - 1) * 44))
+    row:SetHeight(38)
+
+    local label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetPoint("LEFT", 10, 0)
+    label:SetPoint("RIGHT", -126, 0)
+    label:SetJustifyH("LEFT")
+    label:SetText(Sx.GetString(definition.localeKey))
+    label:SetTextColor(unpack(Theme.colors.text))
+
+    local plus = Widgets.CreateButton(row, 28, 26, "+")
+    plus:SetPoint("RIGHT", -8, 0)
+
+    local value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    value:SetPoint("RIGHT", plus, "LEFT", -4, 0)
+    value:SetWidth(52)
+    value:SetJustifyH("CENTER")
+    value:SetTextColor(unpack(Theme.colors.gold))
+
+    local minus = Widgets.CreateButton(row, 28, 26, "-")
+    minus:SetPoint("RIGHT", value, "LEFT", -4, 0)
+
+    minus:SetAction(function()
+        changeFontSize(view, definition.key, -1)
+    end)
+    plus:SetAction(function()
+        changeFontSize(view, definition.key, 1)
+    end)
+
+    view.fontRows[definition.key] = {
+        row = row,
+        value = value,
+        minus = minus,
+        plus = plus,
+    }
 end
 
 function Settings.Create(parent, anchor)
@@ -35,7 +112,7 @@ function Settings.Create(parent, anchor)
     end
 
     local panel = CreateFrame("Frame", nil, parent, getBackdropTemplate())
-    panel:SetSize(330, 126)
+    panel:SetSize(420, 296)
     panel:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -8)
     panel:SetFrameLevel(parent:GetFrameLevel() + 30)
     panel:EnableMouse(true)
@@ -63,7 +140,8 @@ function Settings.Create(parent, anchor)
 
     local settingRow = Widgets.CreatePanel(panel, Theme.colors.panelAlt, Theme.colors.borderMuted)
     settingRow:SetPoint("TOPLEFT", 10, -48)
-    settingRow:SetPoint("BOTTOMRIGHT", -10, 10)
+    settingRow:SetPoint("TOPRIGHT", -10, -48)
+    settingRow:SetHeight(68)
 
     local label = settingRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("TOPLEFT", 10, -9)
@@ -90,8 +168,23 @@ function Settings.Create(parent, anchor)
         panel = panel,
         state = state,
         toggle = toggle,
+        fontRows = {},
     }
     Settings.view = view
+
+    local fontTitle = panel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fontTitle:SetPoint("TOPLEFT", 12, -126)
+    fontTitle:SetText(Sx.GetString("SETTINGS_FONT_TITLE"))
+    fontTitle:SetTextColor(unpack(Theme.colors.gold))
+
+    local fontRange = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fontRange:SetPoint("TOPRIGHT", -12, -128)
+    fontRange:SetText(Sx.GetString("SETTINGS_FONT_RANGE"))
+    fontRange:SetTextColor(unpack(Theme.colors.muted))
+
+    for index, definition in ipairs(FONT_SETTINGS) do
+        createFontRow(panel, view, definition, index)
+    end
 
     toggle:SetAction(function()
         local changed, errorCode = Sx.DB.SetTooltipEnabled(not Sx.DB.IsTooltipEnabled())

@@ -22,6 +22,43 @@ Sx.Import.Sixty = Sx.Import.Sixty or {}
 local Sixty = Sx.Import.Sixty
 local Validate = Sx.Import.Validate
 
+function Sixty.GetSpecializations(gameClass)
+    local classKey = type(gameClass) == "string" and string.upper(gameClass) or nil
+    local available = classKey and CLASS_SPECIALIZATIONS[classKey] or nil
+    local result = {}
+
+    for index, specialization in ipairs(available or {}) do
+        result[index] = specialization
+    end
+
+    return result
+end
+
+function Sixty.IsSpecializationAvailable(gameClass, specialization)
+    local specKey = type(specialization) == "string" and string.upper(specialization) or nil
+    for _, available in ipairs(Sixty.GetSpecializations(gameClass)) do
+        if available == specKey then
+            return true
+        end
+    end
+
+    return false
+end
+
+function Sixty.WithSpecialization(normalized, specialization)
+    local gameClass = type(normalized) == "table"
+        and type(normalized.character) == "table"
+        and normalized.character.gameClass
+        or nil
+    if not Sixty.IsSpecializationAvailable(gameClass, specialization) then
+        return nil, "INVALID_SPECIALIZATION"
+    end
+
+    local replacement = Sx.DB.Copy(normalized)
+    replacement.specialization = string.upper(specialization)
+    return replacement, nil
+end
+
 local function addWarning(preview, code, index)
     preview.warningCount = preview.warningCount + 1
 
@@ -217,8 +254,8 @@ local function estimateTalentTreePoints(code, totalRanks)
 end
 
 function Sixty.InferSpecialization(document, gameClass)
-    local specializations = CLASS_SPECIALIZATIONS[gameClass]
-    if type(document) ~= "table" or not specializations then
+    local specializations = Sixty.GetSpecializations(gameClass)
+    if type(document) ~= "table" or #specializations == 0 then
         return nil
     end
 
@@ -341,7 +378,7 @@ function Sixty.Normalize(document, profile)
     local specialization
     if character and character.gameClass and profile and profile.class then
         if character.gameClass ~= string.upper(profile.class) then
-            addWarning(preview, "PROFILE_MISMATCH")
+            return nil, "IMPORT_CLASS_MISMATCH"
         end
     end
     if character and character.gameClass then

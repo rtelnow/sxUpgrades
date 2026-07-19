@@ -1,6 +1,14 @@
 local _, Sx = ...
 
 local SCHEMA_VERSION = 1
+local FONT_SIZE_MIN = 10
+local FONT_SIZE_MAX = 24
+local FONT_SIZE_DEFAULTS = {
+    slotLabels = 14,
+    slotCounts = 14,
+    itemNames = 16,
+    sourceNames = 14,
+}
 
 local ACCOUNT_DEFAULTS = {
     schemaVersion = SCHEMA_VERSION,
@@ -8,6 +16,7 @@ local ACCOUNT_DEFAULTS = {
     settings = {
         tooltipEnabled = true,
         showEnhancementRecommendations = true,
+        fontSizes = FONT_SIZE_DEFAULTS,
     },
     sourceData = {
         game = "TBC",
@@ -123,6 +132,24 @@ local function validateAccountDB(database)
         valid, errorCode = validateOptionalType(database.settings, "showEnhancementRecommendations", "boolean")
         if not valid then
             return nil, errorCode
+        end
+
+        valid, errorCode = validateOptionalType(database.settings, "fontSizes", "table")
+        if not valid then
+            return nil, errorCode
+        end
+
+        if database.settings.fontSizes then
+            for key in pairs(FONT_SIZE_DEFAULTS) do
+                local value = database.settings.fontSizes[key]
+                if value ~= nil
+                    and (type(value) ~= "number"
+                        or value ~= math.floor(value)
+                        or value < FONT_SIZE_MIN
+                        or value > FONT_SIZE_MAX) then
+                    return nil, "INVALID_DB_FIELD"
+                end
+            end
         end
     end
 
@@ -296,6 +323,48 @@ function Sx.DB.SetTooltipEnabled(enabled)
     Sx.DB.account = nextAccount
 
     return true, nil
+end
+
+function Sx.DB.GetFontSize(key)
+    local defaultValue = FONT_SIZE_DEFAULTS[key]
+    if not defaultValue then
+        return nil
+    end
+
+    local account = Sx.DB.GetAccount()
+    local fontSizes = account and account.settings and account.settings.fontSizes
+    local value = fontSizes and fontSizes[key]
+    if type(value) ~= "number" then
+        return defaultValue
+    end
+
+    return math.max(FONT_SIZE_MIN, math.min(FONT_SIZE_MAX, math.floor(value)))
+end
+
+function Sx.DB.SetFontSize(key, value)
+    if not FONT_SIZE_DEFAULTS[key]
+        or type(value) ~= "number"
+        or value ~= math.floor(value)
+        or value < FONT_SIZE_MIN
+        or value > FONT_SIZE_MAX then
+        return nil, "INVALID_DB_FIELD"
+    end
+
+    if not Sx.DB.IsReady() then
+        return nil, "DB_NOT_READY"
+    end
+
+    local nextAccount = copyValue(Sx.DB.GetAccount())
+    nextAccount.settings.fontSizes = nextAccount.settings.fontSizes or copyValue(FONT_SIZE_DEFAULTS)
+    nextAccount.settings.fontSizes[key] = value
+
+    SxUpgradesDB = nextAccount
+    Sx.DB.account = nextAccount
+    return true, nil
+end
+
+function Sx.DB.GetFontSizeBounds()
+    return FONT_SIZE_MIN, FONT_SIZE_MAX
 end
 
 function Sx.DB.GetUIState()

@@ -13,8 +13,13 @@ local SLOT_ROW_MAX_HEIGHT = 34
 local SLOT_ROW_GAP = 3
 local ITEM_BASE_HEIGHT = 58
 local ITEM_ROW_GAP = 6
+local ITEM_NAME_FONT_SIZE = 16
+local ITEM_META_FONT_SIZE = 14
 local DETAIL_MIN_HEIGHT = 48
 local DETAIL_ROW_GAP = 4
+local DETAIL_STATUS_SIZE = 27
+local DETAIL_NAME_FONT_SIZE = 16
+local DETAIL_META_FONT_SIZE = 14
 local MAX_LIST_MARKERS = 6
 local DEFAULT_ITEM_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local DEFAULT_GEM_ICON = "Interface\\Icons\\INV_Misc_Gem_01"
@@ -218,15 +223,29 @@ local function getFirstFilledSlot(bySlot)
     return nil
 end
 
+local function getOwnedGroupCount(groups)
+    local ownedCount = 0
+    for _, group in ipairs(groups or {}) do
+        if Sx.Owned and Sx.Owned.IsOwned(group.itemID) then
+            ownedCount = ownedCount + 1
+        end
+    end
+    return ownedCount
+end
+
 local function getSlotRowHeight(view)
+    local labelSize = Sx.DB.GetFontSize("slotLabels") or 14
+    local configuredMinimum = labelSize + 8
     local availableHeight = view.slotArea.scroll:GetHeight() or 0
     if availableHeight <= 0 then
-        return SLOT_ROW_DEFAULT_HEIGHT
+        return math.max(SLOT_ROW_DEFAULT_HEIGHT, configuredMinimum)
     end
 
     local gapsHeight = (#SLOT_DEFINITIONS - 1) * SLOT_ROW_GAP
     local rowHeight = (availableHeight - gapsHeight) / #SLOT_DEFINITIONS
-    return math.max(SLOT_ROW_MIN_HEIGHT, math.min(SLOT_ROW_MAX_HEIGHT, rowHeight))
+    local minimum = math.max(SLOT_ROW_MIN_HEIGHT, configuredMinimum)
+    local maximum = math.max(SLOT_ROW_MAX_HEIGHT, minimum)
+    return math.max(minimum, math.min(maximum, rowHeight))
 end
 
 local function createSlotButton(view, index)
@@ -293,11 +312,14 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
 
     local rowHeight = getSlotRowHeight(view)
     local iconSize = math.max(14, math.min(22, rowHeight - 5))
+    local slotLabelSize = Sx.DB.GetFontSize("slotLabels") or 14
+    local slotCountSize = slotLabelSize
 
     for index, definition in ipairs(SLOT_DEFINITIONS) do
         local button = view.slotButtons[index] or createSlotButton(view, index)
         local groups = bySlot[definition.key]
         local itemCount = #groups
+        local ownedCount = getOwnedGroupCount(groups)
         local selected = definition.key == view.selectedSlot
         local firstGroup = groups[1]
 
@@ -312,9 +334,21 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
         button:SetWidth(view.slotArea.width)
         button:SetHeight(rowHeight)
         button.icon:SetSize(iconSize, iconSize)
+        Widgets.SetFontSize(button.label, slotLabelSize)
+        Widgets.SetFontSize(button.count, slotCountSize)
+        local countInset = math.max(42, math.ceil(slotCountSize * 2.8))
+        button.label:ClearAllPoints()
+        button.label:SetPoint("LEFT", 32, 0)
+        button.label:SetPoint("RIGHT", -countInset, 0)
         button:SetLabel(Sx.GetString(definition.localeKey))
-        button.count:SetText(tostring(itemCount))
-        button.count:SetTextColor(unpack(itemCount > 0 and Theme.colors.gold or Theme.colors.muted))
+        button.count:SetText(string.format("%d/%d", ownedCount, itemCount))
+        local countColor = Theme.colors.muted
+        if itemCount > 0 and ownedCount >= itemCount then
+            countColor = Theme.colors.success
+        elseif ownedCount > 0 then
+            countColor = Theme.colors.gold
+        end
+        button.count:SetTextColor(unpack(countColor))
         if firstGroup then
             local itemInfo = Sx.Game.GetItemDisplayInfo(firstGroup.itemID)
             if not itemInfo
@@ -528,15 +562,21 @@ local function createEnhancementRow(row, index)
     detailRow:EnableMouse(true)
     Theme.ApplyBackdrop(detailRow, Theme.colors.panelAlt, Theme.colors.borderMuted)
 
+    local enhancementStatus = Widgets.CreateOwnedStatus(detailRow)
+    enhancementStatus:SetSize(DETAIL_STATUS_SIZE, DETAIL_STATUS_SIZE)
+    enhancementStatus.icon:SetSize(DETAIL_STATUS_SIZE, DETAIL_STATUS_SIZE)
+    enhancementStatus:SetPoint("LEFT", 8, 0)
+    detailRow.enhancementStatus = enhancementStatus
+
     local icon = detailRow:CreateTexture(nil, "ARTWORK")
     icon:SetSize(34, 34)
-    icon:SetPoint("TOPLEFT", 10, -7)
+    icon:SetPoint("LEFT", enhancementStatus, "RIGHT", 6, 0)
     icon:SetTexture(DEFAULT_ITEM_ICON)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     detailRow.icon = icon
 
     local name = detailRow:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", 54, -6)
+    name:SetPoint("TOPLEFT", icon, "TOPRIGHT", 6, 0)
     name:SetJustifyH("LEFT")
     if name.SetJustifyV then
         name:SetJustifyV("TOP")
@@ -544,13 +584,17 @@ local function createEnhancementRow(row, index)
     if name.SetWordWrap then
         name:SetWordWrap(true)
     end
+    local nameFont, _, nameFlags = name:GetFont()
+    if nameFont then
+        name:SetFont(nameFont, DETAIL_NAME_FONT_SIZE, nameFlags or "")
+    end
     detailRow.name = name
 
-    local enhancementStatus = Widgets.CreateOwnedStatus(detailRow)
-    enhancementStatus:SetSize(18, 18)
-    detailRow.enhancementStatus = enhancementStatus
-
     local listLabel = detailRow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local metaFont, _, metaFlags = listLabel:GetFont()
+    if metaFont then
+        listLabel:SetFont(metaFont, DETAIL_META_FONT_SIZE, metaFlags or "")
+    end
     listLabel:SetTextColor(unpack(Theme.colors.muted))
     listLabel:SetJustifyH("LEFT")
     detailRow.listLabel = listLabel
@@ -645,21 +689,6 @@ local function refreshEnhancementRow(view, detailRow, detail, equippedState, yOf
     detailRow.name:SetWidth(maxNameWidth)
     detailRow.name:SetText(name)
     detailRow.name:SetTextColor(unpack(Theme.colors.text))
-    local nameWidth = maxNameWidth
-    if detailRow.name.GetStringWidth then
-        nameWidth = math.min(
-            maxNameWidth,
-            math.ceil(detailRow.name:GetStringWidth() or maxNameWidth)
-        )
-    end
-    detailRow.enhancementStatus:ClearAllPoints()
-    detailRow.enhancementStatus:SetPoint(
-        "TOPLEFT",
-        detailRow,
-        "TOPLEFT",
-        57 + nameWidth,
-        -3
-    )
     Widgets.RefreshEnhancementStatus(
         detailRow.enhancementStatus,
         Sx.Enhancements.GetRecommendationStatus(equippedState, detail)
@@ -671,9 +700,26 @@ local function refreshEnhancementRow(view, detailRow, detail, equippedState, yOf
         nameHeight = math.max(13, math.ceil(detailRow.name:GetStringHeight() or 13))
     end
 
-    detailRow.listLabel:ClearAllPoints()
-    detailRow.listLabel:SetPoint("TOPLEFT", 54, -(10 + nameHeight))
     detailRow.listLabel:SetText(Sx.GetString("MAIN_ENHANCEMENT_LISTS"))
+    local metaHeight = DETAIL_META_FONT_SIZE
+    if detailRow.listLabel.GetStringHeight then
+        metaHeight = math.max(
+            DETAIL_META_FONT_SIZE,
+            math.ceil(detailRow.listLabel:GetStringHeight() or DETAIL_META_FONT_SIZE)
+        )
+    end
+    local textBlockHeight = nameHeight + 4 + metaHeight
+
+    detailRow.name:ClearAllPoints()
+    detailRow.name:SetPoint(
+        "TOPLEFT",
+        detailRow.icon,
+        "RIGHT",
+        6,
+        math.floor(textBlockHeight / 2)
+    )
+    detailRow.listLabel:ClearAllPoints()
+    detailRow.listLabel:SetPoint("TOPLEFT", detailRow.name, "BOTTOMLEFT", 0, -4)
 
     for markerIndex, marker in ipairs(detailRow.listMarkers) do
         local color = type(detail.listColors) == "table" and detail.listColors[markerIndex] or nil
@@ -686,7 +732,7 @@ local function refreshEnhancementRow(view, detailRow, detail, equippedState, yOf
             marker:Hide()
         end
     end
-    local rowHeight = math.max(DETAIL_MIN_HEIGHT, 20 + nameHeight + 10)
+    local rowHeight = math.max(DETAIL_MIN_HEIGHT, textBlockHeight + 14)
 
     detailRow:SetHeight(rowHeight)
     Theme.SetBackdropColors(detailRow, Theme.colors.panelAlt, Theme.colors.borderMuted)
@@ -710,20 +756,28 @@ local function createItemRow(view, index)
     row:EnableMouse(true)
     Theme.ApplyBackdrop(row, Theme.colors.row, Theme.colors.borderMuted)
 
-    local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(42, 42)
-    icon:SetPoint("TOPLEFT", 8, -8)
+    local ownedStatus = Widgets.CreateOwnedStatus(row)
+    ownedStatus:SetSize(30, 30)
+    ownedStatus.icon:SetSize(30, 30)
+    ownedStatus:SetPoint("TOPLEFT", 8, -14)
+    row.ownedStatus = ownedStatus
+
+    local iconBorder = CreateFrame("Frame", nil, row, getBackdropTemplate())
+    iconBorder:SetSize(44, 44)
+    iconBorder:SetPoint("LEFT", ownedStatus, "RIGHT", 6, 0)
+    Theme.ApplyBackdrop(iconBorder, { 0, 0, 0, 0 }, Theme.colors.borderMuted)
+    row.iconBorder = iconBorder
+
+    local icon = iconBorder:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(38, 38)
+    icon:SetPoint("CENTER")
     icon:SetTexture(DEFAULT_ITEM_ICON)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row.icon = icon
 
-    local ownedStatus = Widgets.CreateOwnedStatus(row)
-    ownedStatus:SetPoint("TOPLEFT", icon, "TOPRIGHT", 2, 0)
-    row.ownedStatus = ownedStatus
-
     local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    name:SetPoint("TOPLEFT", ownedStatus, "TOPRIGHT", 4, -1)
-    name:SetPoint("TOPRIGHT", -36, -9)
+    name:SetPoint("TOPLEFT", iconBorder, "RIGHT", 6, 17)
+    name:SetPoint("TOPRIGHT", row, "TOPRIGHT", -36, -12)
     name:SetJustifyH("LEFT")
     if name.SetWordWrap then
         name:SetWordWrap(false)
@@ -731,10 +785,18 @@ local function createItemRow(view, index)
     if name.SetMaxLines then
         name:SetMaxLines(1)
     end
+    local itemNameFont, _, itemNameFlags = name:GetFont()
+    if itemNameFont then
+        name:SetFont(itemNameFont, ITEM_NAME_FONT_SIZE, itemNameFlags or "")
+    end
     row.itemName = name
 
     local meta = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    meta:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -5)
+    meta:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -4)
+    local itemMetaFont, _, itemMetaFlags = meta:GetFont()
+    if itemMetaFont then
+        meta:SetFont(itemMetaFont, ITEM_META_FONT_SIZE, itemMetaFlags or "")
+    end
     meta:SetTextColor(unpack(Theme.colors.muted))
     row.meta = meta
 
@@ -830,15 +892,30 @@ local function refreshItemRow(view, row, group, yOffset)
     row.canExpand = canExpand
     row.isExpanded = isExpanded
     row.icon:SetTexture(icon)
+    Theme.SetBackdropColors(row.iconBorder, { 0, 0, 0, 0 }, { red, green, blue, 1 })
     Widgets.RefreshOwnedStatus(row.ownedStatus, group.itemID)
+    local itemNameSize = Sx.DB.GetFontSize("itemNames") or ITEM_NAME_FONT_SIZE
+    local itemMetaSize = math.max(8, itemNameSize - 2)
+    local textBlockHeight = itemNameSize + 4 + itemMetaSize
+    local textTopOffset = math.floor((ITEM_BASE_HEIGHT - textBlockHeight) / 2)
+    Widgets.SetFontSize(row.itemName, itemNameSize)
+    Widgets.SetFontSize(row.meta, itemMetaSize)
+    row.itemName:ClearAllPoints()
+    row.itemName:SetPoint(
+        "TOPLEFT",
+        row.iconBorder,
+        "RIGHT",
+        6,
+        math.floor(textBlockHeight / 2)
+    )
+    row.itemName:SetPoint("TOPRIGHT", row, "TOPRIGHT", -36, -textTopOffset)
+    row.meta:ClearAllPoints()
+    row.meta:SetPoint("TOPLEFT", row.itemName, "BOTTOMLEFT", 0, -4)
     row.itemName:SetText(itemName)
     row.itemName:SetTextColor(red, green, blue)
 
     local uniqueColors = getUniqueListColors(group)
-    row.meta:SetText(string.format(
-        Sx.GetString("MAIN_ITEM_META"),
-        group.itemID
-    ))
+    row.meta:SetText(Sx.GetString("MAIN_ITEM_META"))
     row.expand:SetText(canExpand and (isExpanded and "-" or "+") or "")
 
     for markerIndex, marker in ipairs(row.markers) do
