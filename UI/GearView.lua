@@ -359,9 +359,13 @@ local function refreshSlotRows(view, bySlot, uniqueItemCount)
                 itemInfo = Sx.Game.GetItemDisplayInfo(firstGroup.itemID)
             end
             button.icon:SetTexture(itemInfo and itemInfo.icon or DEFAULT_ITEM_ICON)
+            button.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
             button.icon:Show()
         else
-            button.icon:Hide()
+            local emptySlotTexture = Sx.Game.GetEmptyInventorySlotTexture(definition.key)
+            button.icon:SetTexture(emptySlotTexture or DEFAULT_ITEM_ICON)
+            button.icon:SetTexCoord(0, 1, 0, 1)
+            button.icon:Show()
         end
         button.slotKey = definition.key
         button:SetEnabledState(true)
@@ -609,10 +613,12 @@ local function createEnhancementRow(row, index)
     detailRow.detailIndex = index
 
     detailRow:SetScript("OnEnter", function(self)
+        Theme.SetBackdropHovered(self, true)
         Theme.SetBackdropColors(self, Theme.colors.rowHover, Theme.colors.border)
         Sx.Game.ShowEnhancementTooltip(self, self.itemID, self.spellID)
     end)
     detailRow:SetScript("OnLeave", function(self)
+        Theme.SetBackdropHovered(self, false)
         Theme.SetBackdropColors(self, Theme.colors.panelAlt, Theme.colors.borderMuted)
         Sx.Game.HideItemTooltip(self)
     end)
@@ -735,6 +741,7 @@ local function refreshEnhancementRow(view, detailRow, detail, equippedState, yOf
     local rowHeight = math.max(DETAIL_MIN_HEIGHT, textBlockHeight + 14)
 
     detailRow:SetHeight(rowHeight)
+    Theme.SetBackdropHovered(detailRow, false)
     Theme.SetBackdropColors(detailRow, Theme.colors.panelAlt, Theme.colors.borderMuted)
     detailRow:Show()
     return rowHeight
@@ -742,6 +749,7 @@ end
 
 local function setItemRowVisual(row, hovered)
     local selected = row.isExpanded == true
+    Theme.SetBackdropHovered(row, hovered or selected)
     Theme.SetBackdropColors(
         row,
         (hovered or selected) and Theme.colors.rowHover or Theme.colors.row,

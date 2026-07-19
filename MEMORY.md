@@ -2,14 +2,14 @@
 
 ## Active Phase & Goal
 
-**Current phase:** P1.8 — Import Guardrails and List Deletion (accepted)
-**Current goal:** Select and plan the next post-MVP phase.
+**Current phase:** P1.10 — Unified Hover Border (accepted)
+**Current goal:** Select and plan the next post-MVP refinement.
 
-**State:** D2.6/MVP 0.1.0 through P1.8/0.9.0 are accepted. T15–T17 all passed in the real client on 2026-07-20: Mage imports with unknown specialization require an Arcane/Fire/Frost choice before saving; another class shows an error and is not added; right-click list deletion preserves the list on cancel, removes it on confirmation, and persists after `/reload`. No SavedVariables schema or raw-import retention changed. Local fixture JSON and locale parity checks pass; a standalone Lua 5.1 checker remains unavailable.
+**State:** D2.6/MVP 0.1.0 through P1.10/0.11.0 are accepted. T18 and T19 passed in the real client: empty equipment categories use Blizzard slot artwork; hoverable buttons and rows gain a stronger outline; and an expanded center-column item persistently keeps the emphasized hover background and thick gold outline. Archive and installed-file hash checks pass. No SavedVariables schema changed. A standalone Lua 5.1 checker remains unavailable.
 
 ### Next Steps
 
-1. Choose the next post-MVP feature and propose its focused implementation plan.
+1. Choose the next post-MVP refinement and propose its focused implementation plan.
 2. Do not push or publish without an explicit owner request.
 
 ## Architectural Decisions
@@ -50,11 +50,14 @@
 
 ## Known Issues & Quirks
 
+- Four progress-bar texture concepts are available under `design/progress-bars/`; no variant has been selected, converted to a runtime TGA, or integrated. The current `WHITE8X8` fill and P1.9 runtime behavior remain unchanged.
 - The local PC workspace is the source of truth. The bundled Git executable is available through the Codex workspace runtime. D1.6 is checkpointed as `34c3637`, D2.1 as `f65f5d3`, and the old unrelated GitHub template history was connected through the content-preserving merge `fb36180`. The project tree remained identical, no force-push was used, and `main` was published to `origin/main` after the owner explicitly requested it.
 - No Lua syntax checker or test runner has been confirmed in the environment. Do not report syntax/test success until a tool is detected or a harness is added.
 - The refined 0.8.0 archive was built as `dist/SxUpgrades-0.8.0.zip` with SHA-256 `237DB181D218E99A6C91CA54ACB176593DF27A1EEA5F30E4D0DA11D63E620E53`; the updated BossView was hash-verified after installation into the Anniversary client. The real-client gate is still pending.
 - The owner verified the acquired/total Loot Sources counters in the real client on 2026-07-19; raid/dungeon and boss badges work as intended.
 - The 0.9.0 archive was built as `dist/SxUpgrades-0.9.0.zip` with SHA-256 `417B06DDA0542669E7C3118BAE29CDAC294BC9B987E987C2844548DA3289D4AA`. Its 38-entry manifest passed, and the version plus all changed runtime files were hash-verified after installation into the Anniversary client. The owner explicitly requested a Windows notification followed by PC shutdown after this preparation.
+- The 0.10.0 archive was built as `dist/SxUpgrades-0.10.0.zip` with SHA-256 `CF99256C3545834FD04AF68C65C581BC8295B4A8B0B5A10BB536273D563B8ACF`. Its 38-entry manifest and installed-file hashes passed; T18 remains pending.
+- The refined 0.11.0 archive uses a stronger 15-unit native hover edge (3 px in the fallback renderer), keeps that emphasized outline on expanded center items, and has SHA-256 `660CE89B79332963D03E89CD78F2B1A3A54910C2C2BE76E371B216023BC22A23`. Its 38-entry manifest and installed-file hashes passed; T19 remains pending.
 - D1.3 fixture parsing is verified in the real client through the Enter fallback: minimal `1/0/0/0`, full `2/2/1/0` plus one ignored wishlist entry, and invalid JSON rejection all matched expectations. Enter could add trailing whitespace after preview and trigger OnTextChanged, which immediately disabled Import as New again. The installed build compares trimmed source text before invalidating preview and still uses direct button `OnMouseDown`. Automated client control is prohibited; continue with owner-performed tests only.
 - D1.3 Minimal Test committed successfully as a new list in the real client. Chat reported `Imported list: Minimal Test`, and `/sx status` reported DB schema 1 and `Lists: 1`.
 - D1.3 Full Test committed successfully as a second list. Chat reported the expected full counts and `Imported list: Full Test`; `/sx status` reported `Lists: 2`.

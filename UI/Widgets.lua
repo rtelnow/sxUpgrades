@@ -68,6 +68,7 @@ local function setButtonVisual(button, hovered)
     local borderColor = hovered
         and (button.sxHoverBorder or Theme.colors.gold)
         or (button.sxNormalBorder or Theme.colors.borderMuted)
+    Theme.SetBackdropHovered(button, hovered)
     Theme.SetBackdropColors(button, backgroundColor, borderColor)
 end
 
@@ -179,9 +180,13 @@ function Widgets.CreateLabelBox(parent, width, labelText)
     end
 
     box:SetScript("OnEnter", function(self)
+        Theme.SetBackdropHovered(self, true)
+        Theme.SetBackdropColors(self, Theme.colors.rowHover, Theme.colors.gold)
         Widgets.ShowTextTooltip(self, self.sxTooltip, "ANCHOR_TOP")
     end)
-    box:SetScript("OnLeave", function()
+    box:SetScript("OnLeave", function(self)
+        Theme.SetBackdropHovered(self, false)
+        Theme.SetBackdropColors(self, Theme.colors.row, Theme.colors.borderMuted)
         Widgets.HideTextTooltip()
     end)
     box:SetScript("OnMouseDown", function(_, mouseButton)

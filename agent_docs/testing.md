@@ -127,6 +127,8 @@ Use anonymized real exports when possible. Do not commit personal names or publi
 | T15 | Unknown specialization | Preview a same-class export without recognizable talents | Class-specific selector appears; save stays disabled until one specialization is selected |
 | T16 | Class mismatch | Preview an export for another class | Localized error appears; no preview can be committed and existing lists remain unchanged |
 | T17 | Delete list | Right-click a list name, cancel once, then confirm | Cancel preserves it; confirm removes it, refreshes all views, and survives `/reload` |
+| T18 | Empty equipment icons | Open the main window with at least one empty tracked category | Every empty category uses the matching Blizzard character-slot icon; populated categories still use item icons |
+| T19 | Hover outlines | Move the pointer across header buttons, equipment categories, center items/enhancements, source sections, bosses, and right-column items | Each hovered row gains a slightly thicker outline and restores its exact prior state on leave |
 
 ## Phase Gates
 

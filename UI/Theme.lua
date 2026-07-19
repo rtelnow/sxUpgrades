@@ -27,6 +27,8 @@ Sx.Theme = {
 local Theme = Sx.Theme
 local SOLID_TEXTURE = "Interface\\Buttons\\WHITE8X8"
 local ROUNDED_BORDER = "Interface\\Tooltips\\UI-Tooltip-Border"
+local NORMAL_EDGE_SIZE = 10
+local HOVER_EDGE_SIZE = 15
 
 local function setTextureColor(texture, color)
     texture:SetTexture(SOLID_TEXTURE)
@@ -64,6 +66,31 @@ local function createFallbackBackdrop(frame)
     frame.sxBackdrop = backdrop
 end
 
+local function setFallbackBackdropThickness(frame, thickness)
+    local backdrop = frame.sxBackdrop
+    if not backdrop then
+        return
+    end
+
+    backdrop.background:ClearAllPoints()
+    backdrop.background:SetPoint("TOPLEFT", thickness, -thickness)
+    backdrop.background:SetPoint("BOTTOMRIGHT", -thickness, thickness)
+    backdrop.top:SetHeight(thickness)
+    backdrop.bottom:SetHeight(thickness)
+    backdrop.left:SetWidth(thickness)
+    backdrop.right:SetWidth(thickness)
+end
+
+local function applyNativeBackdrop(frame, edgeSize)
+    frame:SetBackdrop({
+        bgFile = SOLID_TEXTURE,
+        edgeFile = ROUNDED_BORDER,
+        tile = false,
+        edgeSize = edgeSize,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+end
+
 function Theme.SetBackdropColors(frame, backgroundColor, borderColor)
     backgroundColor = backgroundColor or Theme.colors.panel
     borderColor = borderColor or Theme.colors.border
@@ -84,18 +111,26 @@ end
 
 function Theme.ApplyBackdrop(frame, backgroundColor, borderColor)
     if frame.SetBackdrop then
-        frame:SetBackdrop({
-            bgFile = SOLID_TEXTURE,
-            edgeFile = ROUNDED_BORDER,
-            tile = false,
-            edgeSize = 10,
-            insets = { left = 3, right = 3, top = 3, bottom = 3 },
-        })
+        applyNativeBackdrop(frame, NORMAL_EDGE_SIZE)
     else
         createFallbackBackdrop(frame)
     end
 
     Theme.SetBackdropColors(frame, backgroundColor, borderColor)
+end
+
+function Theme.SetBackdropHovered(frame, hovered)
+    if not frame then
+        return
+    end
+
+    if frame.SetBackdrop and not frame.sxBackdrop then
+        applyNativeBackdrop(frame, hovered and HOVER_EDGE_SIZE or NORMAL_EDGE_SIZE)
+        return
+    end
+
+    createFallbackBackdrop(frame)
+    setFallbackBackdropThickness(frame, hovered and 3 or 1)
 end
 
 function Theme.CreateSolidTexture(parent, layer, color)

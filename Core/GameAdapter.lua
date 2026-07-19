@@ -87,6 +87,22 @@ local function getEquippedSlotIndices(slotKey)
     return indices
 end
 
+function Sx.Game.GetEmptyInventorySlotTexture(slotKey)
+    local tokens = EQUIPPED_SLOT_TOKENS[slotKey]
+    if type(tokens) ~= "table" or type(_G.GetInventorySlotInfo) ~= "function" then
+        return nil
+    end
+
+    for _, token in ipairs(tokens) do
+        local ok, _, texture = pcall(_G.GetInventorySlotInfo, token)
+        if ok and ((type(texture) == "string" and texture ~= "") or type(texture) == "number") then
+            return texture
+        end
+    end
+
+    return nil
+end
+
 local function getContainerNumSlots(containerID)
     if _G.C_Container and type(_G.C_Container.GetContainerNumSlots) == "function" then
         local ok, slotCount = pcall(_G.C_Container.GetContainerNumSlots, containerID)

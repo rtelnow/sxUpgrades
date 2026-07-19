@@ -367,6 +367,7 @@ local function setSectionVisual(row, hovered)
         background = Theme.colors.rowHover
         border = Theme.colors.gold
     end
+    Theme.SetBackdropHovered(row, hovered)
     Theme.SetBackdropColors(
         row,
         background,
@@ -478,6 +479,7 @@ local function setBossRowVisual(row, hovered)
         border = Theme.colors.gold
     end
 
+    Theme.SetBackdropHovered(row, hovered)
     Theme.SetBackdropColors(row, background, border)
     Theme.SetBackdropColors(row.countBadge, background, border)
 end
@@ -602,6 +604,7 @@ local function setItemRowVisual(row, hovered)
         background = Theme.colors.rowHover
         border = Theme.colors.gold
     end
+    Theme.SetBackdropHovered(row, hovered)
     Theme.SetBackdropColors(
         row,
         background,

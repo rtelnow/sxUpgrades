@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.11.0 — 2026-07-19
+
+- Added a slightly thicker rounded outline while hovering shared buttons,
+  selectors, equipment categories, item and enhancement rows, source sections,
+  and boss rows.
+- Restored each row's original normal, selected, expanded, or completed styling
+  when the pointer leaves it.
+
+## 0.10.0 — 2026-07-19
+
+- Added Blizzard's standard empty-slot artwork to equipment categories that
+  have no tracked item, while preserving real item icons for populated slots.
+
 ## 0.9.0 — 2026-07-19
 
 - Added a required class-specific specialization selector when talent inference
